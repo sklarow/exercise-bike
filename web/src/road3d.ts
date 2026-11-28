@@ -238,6 +238,90 @@ function buildStars(): THREE.Points {
   return new THREE.Points(geometry, material);
 }
 
+interface Streak {
+  ahead: number;
+  offset: number;
+  height: number;
+  length: number;
+}
+
+/**
+ * Decorative roadside speed streaks. They close faster than the road surface,
+ * which raises perceived speed without disturbing the distance mapping.
+ */
+function buildSpeedStreaks(): {
+  mesh: THREE.LineSegments;
+  update: (dt: number, cameraZ: number, speedKmh: number) => void;
+  setColor: (color: string) => void;
+} {
+  const COUNT = 80;
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(COUNT * 2 * 3);
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+  const material = new THREE.LineBasicMaterial({
+    color: 0x3fdcff,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+
+  const mesh = new THREE.LineSegments(geometry, material);
+  mesh.frustumCulled = false;
+
+  const streaks: Streak[] = Array.from({ length: COUNT }, () => ({
+    ahead: Math.random() * 170,
+    offset: (Math.random() < 0.5 ? -1 : 1) * (ROAD_HALF_WIDTH + 1 + Math.random() * 6),
+    height: 0.2 + Math.random() * 3,
+    length: 2 + Math.random() * 5,
+  }));
+
+  function update(dt: number, cameraZ: number, speedKmh: number): void {
+    const speedMs = Math.max(0, speedKmh) / 3.6;
+    const closing = speedMs * 1.8;
+    material.opacity = Math.min(0.45, (speedMs / 12) * 0.45);
+
+    const attribute = geometry.getAttribute('position') as THREE.BufferAttribute;
+    const array = attribute.array as Float32Array;
+
+    for (let i = 0; i < COUNT; i += 1) {
+      const streak = streaks[i];
+      streak.ahead -= closing * dt;
+      if (streak.ahead < -5) {
+        streak.ahead = 130 + Math.random() * 50;
+        streak.offset =
+          (Math.random() < 0.5 ? -1 : 1) * (ROAD_HALF_WIDTH + 1 + Math.random() * 6);
+        streak.height = 0.2 + Math.random() * 3;
+        streak.length = 2 + Math.random() * 5;
+      }
+
+      const z1 = cameraZ + streak.ahead;
+      const z2 = z1 + streak.length;
+      const n1 = lateral(z1);
+      const n2 = lateral(z2);
+      const base = i * 6;
+      array[base] = pathX(z1) + n1.x * streak.offset;
+      array[base + 1] = pathY(z1) + streak.height;
+      array[base + 2] = z1 + n1.z * streak.offset;
+      array[base + 3] = pathX(z2) + n2.x * streak.offset;
+      array[base + 4] = pathY(z2) + streak.height;
+      array[base + 5] = z2 + n2.z * streak.offset;
+    }
+
+    attribute.needsUpdate = true;
+  }
+
+  return {
+    mesh,
+    update,
+    setColor(color: string) {
+      material.color.set(color);
+    },
+  };
+}
+
 export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -272,6 +356,9 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   const poles = buildPoles();
   scene.add(poles);
   const poleMaterial = poles.material as THREE.MeshBasicMaterial;
+
+  const streaks = buildSpeedStreaks();
+  scene.add(streaks.mesh);
 
   const milestones = buildMilestones();
   scene.add(milestones.poles);
@@ -405,6 +492,7 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
     const ahead = z + LOOK_AHEAD;
     camera.lookAt(pathX(ahead), pathY(ahead) + 0.6, ahead);
     backdrop.position.copy(camera.position);
+    streaks.update(dt, z, displaySpeed);
   }
 
   function draw(): void {
@@ -443,6 +531,7 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
         leftEdgeMaterial.color.set(primary);
         rightEdgeMaterial.color.set(secondary);
         poleMaterial.color.set(primary).multiplyScalar(0.65);
+        streaks.setColor(primary);
         // Keep the sky tint well below the bloom threshold; the road and
         // poles carry the full zone colour.
         skyMaterial.uniforms.horizonColor.value.set(primary).multiplyScalar(0.12);
@@ -451,6 +540,7 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
         leftEdgeMaterial.color.set(0x3fdcff);
         rightEdgeMaterial.color.set(0xff4fd8);
         poleMaterial.color.set(0x2a9ec0);
+        streaks.setColor('#3fdcff');
         skyMaterial.uniforms.horizonColor.value.set(0x1b3a6b);
       }
     },
