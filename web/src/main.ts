@@ -15,6 +15,7 @@ import {
   initProgramUI,
   initTheme,
   render,
+  resetProgramDetails,
   renderHint,
   setConnectButton,
   toggleTheme,
@@ -85,6 +86,15 @@ function refresh(): void {
 function update(patch: Partial<ViewState>): void {
   view = { ...view, ...patch };
   refresh();
+}
+
+function setMenuOpen(open: boolean): void {
+  els.menuPanel.hidden = !open;
+  els.menuBackdrop.hidden = !open;
+  els.menuToggle.setAttribute('aria-expanded', String(open));
+  els.menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  if (open) els.menuClose.focus();
+  else els.menuToggle.focus();
 }
 
 function feedRideScene(): void {
@@ -188,6 +198,7 @@ function stopSimulation(): void {
 }
 
 els.connectButton.addEventListener('click', () => {
+  setMenuOpen(false);
   if (simulating) {
     stopSimulation();
     void connect();
@@ -197,10 +208,22 @@ els.connectButton.addEventListener('click', () => {
   else void connect();
 });
 
+els.menuToggle.addEventListener('click', () => {
+  setMenuOpen(els.menuPanel.hidden);
+});
+els.menuClose.addEventListener('click', () => setMenuOpen(false));
+els.menuBackdrop.addEventListener('click', () => setMenuOpen(false));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !els.menuPanel.hidden) setMenuOpen(false);
+});
+
 for (const tab of els.viewTabs) {
   tab.addEventListener('click', () => {
     const target = tab.dataset.view;
-    if (target === 'metrics' || target === 'programs' || target === 'ride') setMode(target);
+    if (target === 'metrics' || target === 'programs' || target === 'ride') {
+      setMode(target);
+      setMenuOpen(false);
+    }
   });
 }
 
@@ -211,6 +234,7 @@ function toggleProgramPause(): void {
 }
 
 function startProgram(program: WorkoutProgram): void {
+  resetProgramDetails(els);
   programPlayer.setActive(isActivityActive());
   programPlayer.start(program);
   setMode('ride');

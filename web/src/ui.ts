@@ -5,6 +5,7 @@ import {
   compareRange,
   formatEffort,
   formatRpm,
+  programDuration,
   resistanceBand,
   rpmBand,
   type PhaseKind,
@@ -31,6 +32,10 @@ export interface ViewState {
 
 export interface Elements {
   app: HTMLElement;
+  menuToggle: HTMLButtonElement;
+  menuBackdrop: HTMLElement;
+  menuPanel: HTMLElement;
+  menuClose: HTMLButtonElement;
   connectionChip: HTMLElement;
   connectionText: HTMLElement;
   activityChip: HTMLElement;
@@ -63,9 +68,19 @@ export interface Elements {
 
   programsView: HTMLElement;
   programStart: HTMLButtonElement;
+  programMeta: HTMLElement;
   programTimeline: HTMLElement;
+  programTimelineHint: HTMLElement;
+  programPhaseDetail: HTMLElement;
+  programPhaseDetailTitle: HTMLElement;
+  programPhaseDetailTime: HTMLElement;
+  programPhaseDetailTargets: HTMLElement;
+  programPhaseDetailFocus: HTMLElement;
+  programPhaseDetailClose: HTMLButtonElement;
+  programDetailsToggle: HTMLButtonElement;
   programPlan: HTMLElement;
   programActive: HTMLElement;
+  programsMeta: HTMLElement;
   programsKind: HTMLElement;
   programsPhaseTitle: HTMLElement;
   programsTimer: HTMLElement;
@@ -80,6 +95,7 @@ export interface Elements {
   programsRide: HTMLButtonElement;
 
   programBanner: HTMLElement;
+  programBannerProgram: HTMLElement;
   programKind: HTMLElement;
   programPhaseTitle: HTMLElement;
   programTimer: HTMLElement;
@@ -126,13 +142,17 @@ export function getElements(): Elements {
 
   return {
     app: byId('app'),
+    menuToggle: byId<HTMLButtonElement>('menu-toggle'),
+    menuBackdrop: byId('menu-backdrop'),
+    menuPanel: byId('app-menu'),
+    menuClose: byId<HTMLButtonElement>('menu-close'),
     connectionChip: byId('connection-chip'),
     connectionText: byId('connection-text'),
     activityChip: byId('activity-chip'),
     activityText: byId('activity-text'),
     battery: byId('battery'),
     connectButton: byId<HTMLButtonElement>('connect-button'),
-    viewTabs: Array.from(document.querySelectorAll<HTMLButtonElement>('.view-tab')),
+    viewTabs: Array.from(document.querySelectorAll<HTMLButtonElement>('.app-menu-view')),
     themeToggle: byId<HTMLButtonElement>('theme-toggle'),
     metricsView: byId('metrics-view'),
     rideHud: byId('ride-hud'),
@@ -158,9 +178,19 @@ export function getElements(): Elements {
 
     programsView: byId('programs-view'),
     programStart: byId<HTMLButtonElement>('program-start'),
+    programMeta: byId('program-meta'),
     programTimeline: byId('program-timeline'),
+    programTimelineHint: byId('program-timeline-hint'),
+    programPhaseDetail: byId('program-phase-detail'),
+    programPhaseDetailTitle: byId('program-phase-detail-title'),
+    programPhaseDetailTime: byId('program-phase-detail-time'),
+    programPhaseDetailTargets: byId('program-phase-detail-targets'),
+    programPhaseDetailFocus: byId('program-phase-detail-focus'),
+    programPhaseDetailClose: byId<HTMLButtonElement>('program-phase-detail-close'),
+    programDetailsToggle: byId<HTMLButtonElement>('program-details-toggle'),
     programPlan: byId('program-plan'),
     programActive: byId('program-active'),
+    programsMeta: byId('programs-meta'),
     programsKind: byId('programs-kind'),
     programsPhaseTitle: byId('programs-phase-title'),
     programsTimer: byId('programs-timer'),
@@ -175,6 +205,7 @@ export function getElements(): Elements {
     programsRide: byId<HTMLButtonElement>('programs-ride'),
 
     programBanner: byId('program-banner'),
+    programBannerProgram: byId('program-banner-program'),
     programKind: byId('program-kind'),
     programPhaseTitle: byId('program-phase-title'),
     programTimer: byId('program-timer'),
@@ -242,17 +273,98 @@ const PHASE_KIND_LABELS: Record<PhaseKind, string> = {
   cooldown: 'Cool-Down',
 };
 
-let timelineSegments: HTMLElement[] = [];
+interface PhaseEntry {
+  phase: WorkoutPhase;
+  start: number;
+  end: number;
+}
+
+let timelineSegments: HTMLButtonElement[] = [];
 let planRows: HTMLElement[] = [];
+let phaseEntries: PhaseEntry[] = [];
 let lastAnnouncedPhase = '';
 let lastAnnouncedStatus = '';
 
-/** Build the plan table and timeline once from the program data. */
+function showPhaseDetail(els: Elements, index: number): void {
+  const entry = phaseEntries[index];
+  if (!entry) return;
+
+  els.programPhaseDetail.hidden = false;
+  els.programTimelineHint.hidden = true;
+  els.programPhaseDetailTitle.textContent = entry.phase.title;
+  els.programPhaseDetailTime.textContent = `${formatDuration(entry.start)}–${formatDuration(entry.end)}`;
+
+  const [resistanceLow, resistanceHigh] = resistanceBand(entry.phase);
+  els.programPhaseDetailTargets.textContent = `${formatRpm(entry.phase)} · effort ${formatEffort(entry.phase)} · resistance ${resistanceLow}–${resistanceHigh}`;
+  els.programPhaseDetailFocus.textContent = entry.phase.focus;
+
+  timelineSegments.forEach((segment, segmentIndex) => {
+    const selected = segmentIndex === index;
+    segment.classList.toggle('selected', selected);
+    segment.setAttribute('aria-pressed', String(selected));
+  });
+}
+
+function closePhaseDetail(els: Elements): void {
+  els.programPhaseDetail.hidden = true;
+  els.programTimelineHint.hidden = false;
+  for (const segment of timelineSegments) {
+    segment.classList.remove('selected');
+    segment.setAttribute('aria-pressed', 'false');
+  }
+}
+
+/** Collapse any tapped phase detail (e.g. when a program starts). */
+export function resetProgramDetails(els: Elements): void {
+  closePhaseDetail(els);
+}
+
+/** Build the plan table, timeline, and program meta once from the data. */
 export function initProgramUI(els: Elements): void {
   timelineSegments = [];
   planRows = [];
+  phaseEntries = [];
   els.programTimeline.replaceChildren();
   els.programPlan.replaceChildren();
+
+  const minutes = Math.round(programDuration(CADENCE_HIIT) / 60);
+  const intervals = CADENCE_HIIT.phases.filter((phase) => phase.kind === 'interval').length;
+  const phases = CADENCE_HIIT.phases.length;
+  const metaText = `${minutes} min · ${intervals} intervals · ${phases} phases`;
+
+  const metaItems = [
+    { value: minutes, label: 'min' },
+    { value: intervals, label: 'intervals' },
+    { value: phases, label: 'phases' },
+  ];
+  els.programMeta.replaceChildren(
+    ...metaItems.map(({ value, label }) => {
+      const item = document.createElement('span');
+      item.className = 'program-meta-item';
+      const strong = document.createElement('b');
+      strong.textContent = String(value);
+      item.append(strong, document.createTextNode(` ${label}`));
+      return item;
+    }),
+  );
+  els.programsMeta.textContent = `${CADENCE_HIIT.name} · ${metaText}`;
+  els.programBannerProgram.textContent = `${CADENCE_HIIT.name} · ${metaText}`;
+
+  els.programPhaseDetail.hidden = true;
+  els.programTimelineHint.hidden = false;
+  els.programPlan.classList.remove('expanded');
+  els.programDetailsToggle.setAttribute('aria-expanded', 'false');
+  els.programDetailsToggle.textContent = 'Show details';
+
+  els.programDetailsToggle.onclick = () => {
+    const expanded = els.programPlan.classList.toggle('expanded');
+    els.programDetailsToggle.setAttribute('aria-expanded', String(expanded));
+    els.programDetailsToggle.textContent = expanded ? 'Hide details' : 'Show details';
+  };
+
+  els.programPhaseDetailClose.onclick = () => {
+    closePhaseDetail(els);
+  };
 
   let start = 0;
   let intervalNumber = 0;
@@ -270,10 +382,20 @@ export function initProgramUI(els: Elements): void {
       shortLabel = 'C';
     }
 
-    const segment = document.createElement('div');
+    const end = start + phase.durationSec;
+    phaseEntries.push({ phase, start, end });
+
+    const segment = document.createElement('button');
+    segment.type = 'button';
     segment.className = `program-timeline-segment kind-${phase.kind}`;
     segment.style.flexGrow = String(phase.durationSec);
-    segment.title = `${phase.title} · ${formatRpm(phase)} · ${formatDuration(phase.durationSec)}`;
+    segment.setAttribute('aria-pressed', 'false');
+    segment.setAttribute(
+      'aria-label',
+      `${phase.title}, ${formatDuration(start)} to ${formatDuration(end)}, ${formatRpm(phase)}, effort ${formatEffort(phase)}`,
+    );
+    segment.title = `${phase.title} · ${formatDuration(start)}–${formatDuration(end)} · ${formatRpm(phase)} · effort ${formatEffort(phase)}`;
+    segment.addEventListener('click', () => showPhaseDetail(els, index));
     const segmentLabel = document.createElement('span');
     segmentLabel.className = 'program-timeline-label';
     segmentLabel.textContent = shortLabel;
@@ -286,7 +408,7 @@ export function initProgramUI(els: Elements): void {
 
     const time = document.createElement('span');
     time.className = 'plan-time';
-    time.textContent = `${formatDuration(start)}–${formatDuration(start + phase.durationSec)}`;
+    time.textContent = `${formatDuration(start)}–${formatDuration(end)}`;
 
     const phaseCell = document.createElement('span');
     phaseCell.className = 'plan-phase';
@@ -311,7 +433,7 @@ export function initProgramUI(els: Elements): void {
     els.programPlan.append(row);
     planRows.push(row);
 
-    start += phase.durationSec;
+    start = end;
   }
 }
 
@@ -578,6 +700,7 @@ export function render(els: Elements, state: ViewState): void {
         : 'Disconnected';
   els.connectionChip.dataset.state = simulated ? 'simulated' : state.connection;
   els.connectionText.textContent = connectionLabel;
+  els.menuToggle.dataset.state = simulated ? 'simulated' : state.connection;
 
   const showActivity = state.connection === 'connected' && state.activity !== 'unknown';
   els.activityChip.hidden = !showActivity;
@@ -644,7 +767,8 @@ export function applyMode(els: Elements, mode: ViewMode): void {
   els.programsView.hidden = mode !== 'programs';
   els.rideHud.hidden = !riding;
   for (const tab of els.viewTabs) {
-    tab.setAttribute('aria-selected', String(tab.dataset.view === mode));
+    if (tab.dataset.view === mode) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
   }
   document.body.classList.toggle('riding', riding);
 }

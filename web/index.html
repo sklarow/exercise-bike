@@ -16,42 +16,58 @@
   <body>
     <canvas id="ride-canvas" class="ride-canvas" aria-hidden="true"></canvas>
 
-    <main class="app" id="app" data-connection="disconnected" data-mode="metrics">
-      <header class="header">
-        <div class="header-main">
-          <h1 class="title">Yesoul S3</h1>
-          <div class="chips">
-            <span class="chip" id="connection-chip" data-state="disconnected" role="status" aria-live="polite">
-              <span class="chip-dot" aria-hidden="true"></span>
-              <span id="connection-text">Disconnected</span>
-            </span>
-            <span class="chip" id="activity-chip" data-state="idle" hidden>
-              <span class="chip-dot" aria-hidden="true"></span>
-              <span id="activity-text">Idle</span>
-            </span>
-          </div>
-        </div>
-        <div class="header-actions">
-          <span class="battery" id="battery" hidden></span>
-          <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to dark theme">
-            <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-            </svg>
-            <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-              <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8" />
-              <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
-          </button>
-          <button class="connect" id="connect-button" type="button">Connect</button>
-        </div>
-      </header>
-
-      <nav class="view-tabs" role="tablist" aria-label="Views">
-        <button class="view-tab" type="button" data-view="metrics" role="tab" aria-selected="true">Metrics</button>
-        <button class="view-tab" type="button" data-view="programs" role="tab" aria-selected="false">Programs</button>
-        <button class="view-tab" type="button" data-view="ride" role="tab" aria-selected="false">Ride</button>
+    <button
+      class="menu-toggle"
+      id="menu-toggle"
+      type="button"
+      aria-label="Open menu"
+      aria-expanded="false"
+      aria-controls="app-menu"
+      data-state="disconnected"
+    >
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+      </svg>
+    </button>
+    <div class="menu-backdrop" id="menu-backdrop" hidden aria-hidden="true"></div>
+    <aside class="app-menu" id="app-menu" hidden aria-label="App menu">
+      <div class="app-menu-head">
+        <p class="app-menu-title">Yesoul S3</p>
+        <button class="app-menu-close" id="menu-close" type="button" aria-label="Close menu">×</button>
+      </div>
+      <div class="app-menu-status">
+        <span class="chip" id="connection-chip" data-state="disconnected" role="status" aria-live="polite">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="connection-text">Disconnected</span>
+        </span>
+        <span class="chip" id="activity-chip" data-state="idle" hidden>
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span id="activity-text">Idle</span>
+        </span>
+        <span class="battery" id="battery" hidden></span>
+      </div>
+      <nav class="app-menu-nav" aria-label="Views">
+        <button class="app-menu-view" type="button" data-view="metrics" aria-current="page">Metrics</button>
+        <button class="app-menu-view" type="button" data-view="programs">Programs</button>
+        <button class="app-menu-view" type="button" data-view="ride">Ride</button>
       </nav>
+      <div class="app-menu-actions">
+        <button class="app-menu-theme" id="theme-toggle" type="button" aria-label="Switch to dark theme">
+          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+            <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <span>Appearance</span>
+        </button>
+        <button class="connect" id="connect-button" type="button">Connect</button>
+      </div>
+    </aside>
 
+    <main class="app" id="app" data-connection="disconnected" data-mode="metrics">
+      <h1 class="sr-only">Yesoul S3</h1>
       <section class="metrics-view" id="metrics-view">
         <section class="main-grid">
           <article class="card hero" aria-labelledby="power-label">
@@ -133,6 +149,7 @@
         <section class="card program-active" id="program-active" hidden aria-label="Active program">
           <div class="program-active-head">
             <div class="program-active-titles">
+              <p class="program-active-meta" id="programs-meta"></p>
               <span class="program-kind" id="programs-kind">Interval</span>
               <h3 class="program-active-title" id="programs-phase-title">Warm-Up</h3>
             </div>
@@ -157,19 +174,49 @@
           <div class="program-card-head">
             <div>
               <h2 class="program-card-title" id="program-card-title">Cadence HIIT</h2>
-              <p class="program-card-sub">10 min · 4 intervals · 9 phases</p>
+              <div class="program-meta" id="program-meta" aria-label="Program summary"></div>
             </div>
             <button class="program-button primary" id="program-start" type="button">Start program</button>
           </div>
           <p class="program-card-desc">
             10-minute alternating cadence HIIT: four high-intensity intervals with a quick warm-up and cool-down.
           </p>
-          <div class="program-timeline" id="program-timeline" aria-hidden="true"></div>
+          <div class="program-timeline" id="program-timeline" role="group" aria-label="Phase timeline"></div>
+          <p class="program-timeline-hint" id="program-timeline-hint">Tap a phase for details.</p>
+          <div class="program-phase-detail" id="program-phase-detail" hidden>
+            <div class="program-phase-detail-copy">
+              <p class="program-phase-detail-title" id="program-phase-detail-title"></p>
+              <p class="program-phase-detail-time" id="program-phase-detail-time"></p>
+              <p class="program-phase-detail-targets" id="program-phase-detail-targets"></p>
+              <p class="program-phase-detail-focus" id="program-phase-detail-focus"></p>
+            </div>
+            <button
+              class="program-phase-detail-close"
+              id="program-phase-detail-close"
+              type="button"
+              aria-label="Close phase details"
+            >
+              ×
+            </button>
+          </div>
+          <div class="program-plan-head">
+            <h3 class="program-plan-title">Full plan</h3>
+            <button
+              class="program-details-toggle"
+              id="program-details-toggle"
+              type="button"
+              aria-expanded="false"
+              aria-controls="program-plan"
+            >
+              Show details
+            </button>
+          </div>
           <div class="program-plan" id="program-plan"></div>
         </article>
       </section>
 
       <section class="program-banner" id="program-banner" hidden aria-label="Program progress">
+        <span class="program-banner-program" id="program-banner-program"></span>
         <div class="program-banner-main">
           <span class="program-kind" id="program-kind">Interval</span>
           <span class="program-phase-title" id="program-phase-title">Warm-Up</span>

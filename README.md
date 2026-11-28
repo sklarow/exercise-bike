@@ -140,11 +140,13 @@ npm run web:build    # static output in web/dist
 npm run web:preview  # serve the production build locally
 ```
 
-What it shows: **Power** as the hero figure, then Cadence, Speed, Resistance (with a meter), Elapsed, Distance, and Calories. A status chip flips to **Idle** when the bike auto-pauses, so frozen totals aren't mistaken for a bug. It reconnects without the device chooser after the first grant, and keeps the screen awake while connected. Three tabs — **Metrics**, **Programs**, **Ride** — share the same live state.
+What it shows: **Power** as the hero figure, then Cadence, Speed, Resistance (with a meter), Elapsed, Distance, and Calories. A status dot on the top-right menu button reflects the connection, and the activity chip flips to **Idle** when the bike auto-pauses, so frozen totals aren't mistaken for a bug. It reconnects without the device chooser after the first grant, and keeps the screen awake while connected.
+
+The top-right **hamburger menu** holds the title, connection/activity status, battery, **Metrics / Programs / Ride** navigation, theme, and Connect. That keeps the top of the page for telemetry and program guidance instead of permanent chrome: only the menu button (and the Sim pill in mock mode) floats there.
 
 ### Ride view
 
-The **Ride** tab switches to a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road advances by **actual distance travelled** — so its movement always agrees with the Distance readout — with procedural curves and hills. A minimal HUD overlays power, cadence, speed, distance, and elapsed. Milestone signs appear every 500 m, with larger markers at 1 km and 10 km; their labels are absolute and keep counting across track loops.
+Choose **Ride** from the hamburger menu for a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road advances by **actual distance travelled** — so its movement always agrees with the Distance readout — with procedural curves and hills. A minimal HUD overlays power, cadence, speed, distance, and elapsed. Milestone signs appear every 500 m, with larger markers at 1 km and 10 km; their labels are absolute and keep counting across track loops.
 
 The neon palette follows the five heart-rate zones (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and the glow beats at the current heart rate, with stronger modulation at higher intensity. Without heart rate the scene falls back to the default cyan/magenta and a gentle pulse. The mock panel drives this today; the Polar H9 will feed the same value.
 
@@ -152,7 +154,9 @@ The scene is a lazy-loaded Three.js chunk so the metrics view stays light.
 
 ### Programs
 
-The **Programs** tab runs structured workouts that **suggest** cadence and resistance — it never writes to the bike. The built-in **Cadence HIIT** is the 10-minute program: a 2-minute warm-up, four alternating climb/power/sprint intervals with recoveries, and a cool-down. The tab shows the phase timeline, the full plan table (time, RPM, effort/resistance, focus), and a live panel while a program is active.
+Choose **Programs** from the menu to run structured workouts that **suggest** cadence and resistance — it never writes to the bike. The built-in **Cadence HIIT** is the 10-minute program: a 2-minute warm-up, four alternating climb/power/sprint intervals with recoveries, and a cool-down. Its summary — **10 min · 4 intervals · 9 phases** — is shown on the program card, the live panel, and the ride banner.
+
+The phase timeline is tappable: selecting a phase opens its time range, targets, and focus. The compact plan table lists time, phase, RPM, and effort/resistance; the per-phase focus lines are hidden behind **Show details**. A live panel appears while a program is active.
 
 - **Start program** switches to the Ride view and arms a 5-second countdown. The countdown waits for pedaling if the bike is idle, and holds if activity stops mid-countdown.
 - **Effort → resistance:** effort 1–10 maps to the bike's 0–100 scale at ×10. Point efforts get a ±5 window (8/10 → 75–85); explicit ranges pass through (warm-up 3–4 → 30–40). The Sprint's cadence is open-ended (100–110+). Resistance is still the manual knob.
@@ -168,7 +172,7 @@ The metrics view has an age setting. Max heart rate uses **MHR = 220 − age**, 
 
 ### Simulation mode
 
-Append `?mock=1` to the URL to open a simulation panel with sliders for cadence, power, resistance, and heart rate, plus idle and auto-vary modes. It feeds the same state as live BLE data, so every view — including the road — can be exercised without a workout, and it shows the current heart-rate zone. The connection chip reads **Simulated**; tapping Connect stops the simulation and connects the real bike.
+Append `?mock=1` to the URL to open a simulation panel (reopened from the **Sim** pill at top-left) with sliders for cadence, power, resistance, and heart rate, plus idle and auto-vary modes. It feeds the same state as live BLE data, so every view — including the road — can be exercised without a workout, and it shows the current heart-rate zone. The menu shows the **Simulated** connection chip; **Connect** there stops the simulation and connects the real bike.
 
 Requirements and notes:
 
