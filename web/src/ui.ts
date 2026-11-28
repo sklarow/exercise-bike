@@ -107,6 +107,8 @@ export interface Elements {
   ridePhaseTop: HTMLElement;
   ridePhaseName: HTMLElement;
   ridePhaseTargets: HTMLElement;
+  ridePhaseCadenceRange: HTMLElement;
+  ridePhaseResistanceRange: HTMLElement;
   ridePhaseCountdown: HTMLElement;
   ridePhaseNote: HTMLElement;
   rideControls: HTMLElement;
@@ -212,6 +214,8 @@ export function getElements(): Elements {
     ridePhaseTop: byId('ride-phase-top'),
     ridePhaseName: byId('ride-phase-name'),
     ridePhaseTargets: byId('ride-phase-targets'),
+    ridePhaseCadenceRange: byId('ride-phase-cadence-range'),
+    ridePhaseResistanceRange: byId('ride-phase-resistance-range'),
     ridePhaseCountdown: byId('ride-phase-countdown'),
     ridePhaseNote: byId('ride-phase-note'),
     rideControls: byId('ride-controls'),
@@ -583,9 +587,13 @@ function renderRideDashboard(
     els.ridePhaseName.textContent = adjusting
       ? 'Phase: Initial Adjustment'
       : `Phase: ${phase.title}`;
-    els.ridePhaseTargets.textContent = adjusting
-      ? `${phase.title} · Cadence ${formatRpm(phase)} · resistance ${targetLow}–${targetHigh}`
-      : `Cadence ${formatRpm(phase)} · resistance ${targetLow}–${targetHigh}`;
+    const cadenceRange = `${phase.rpm[0]}–${phase.rpm[1]}${phase.rpmOpenMax ? '+' : ''}`;
+    els.ridePhaseCadenceRange.textContent = cadenceRange;
+    els.ridePhaseResistanceRange.textContent = `${targetLow}–${targetHigh}`;
+    els.ridePhaseTargets.setAttribute(
+      'aria-label',
+      `Cadence ${cadenceRange} rpm, resistance ${targetLow} to ${targetHigh}`,
+    );
     const remaining = adjusting
       ? (programView?.countdownRemaining ?? 0)
       : (position?.phaseRemaining ?? 0);
