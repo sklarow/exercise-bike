@@ -98,6 +98,10 @@ function setMenuOpen(open: boolean): void {
   els.menuBackdrop.hidden = !open;
   els.menuToggle.setAttribute('aria-expanded', String(open));
   els.menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  if (!open && !els.installHelp.hidden) {
+    els.installHelp.hidden = true;
+    els.installButton.setAttribute('aria-expanded', 'false');
+  }
   if (open) els.menuClose.focus();
   else els.menuToggle.focus();
 }
@@ -215,25 +219,59 @@ els.connectButton.addEventListener('click', () => {
 
 let installPrompt: BeforeInstallPromptEvent | undefined;
 
+function isStandaloneApp(): boolean {
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+function setInstallHelpOpen(open: boolean): void {
+  els.installHelp.hidden = !open;
+  els.installButton.setAttribute('aria-expanded', String(open));
+  if (open) {
+    els.installHelpClose.focus();
+    els.installHelp.scrollIntoView({ block: 'start' });
+  } else {
+    els.installButton.focus();
+  }
+}
+
+if (isStandaloneApp()) els.installButton.hidden = true;
+
+if (/Android/i.test(navigator.userAgent)) {
+  const target = new URL(window.location.href);
+  target.search = '';
+  target.hash = '';
+  const scheme = target.protocol.replace(':', '');
+  els.openInChrome.href = `intent://${target.host}${target.pathname}#Intent;scheme=${scheme};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(target.href)};end`;
+  els.openInChrome.hidden = false;
+}
+
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   installPrompt = event as BeforeInstallPromptEvent;
-  els.installButton.hidden = false;
+  if (!isStandaloneApp()) els.installButton.hidden = false;
 });
 
 window.addEventListener('appinstalled', () => {
   installPrompt = undefined;
   els.installButton.hidden = true;
+  els.installHelp.hidden = true;
+  els.installButton.setAttribute('aria-expanded', 'false');
 });
 
 els.installButton.addEventListener('click', () => {
   const install = installPrompt;
-  if (!install) return;
-  installPrompt = undefined;
-  els.installButton.hidden = true;
-  setMenuOpen(false);
-  void install.prompt();
+  if (install) {
+    installPrompt = undefined;
+    void install.prompt();
+    return;
+  }
+  setInstallHelpOpen(els.installHelp.hidden);
 });
+els.installHelpClose.addEventListener('click', () => setInstallHelpOpen(false));
 
 els.menuToggle.addEventListener('click', () => {
   setMenuOpen(els.menuPanel.hidden);

@@ -86,12 +86,42 @@
           <span>Appearance</span>
         </button>
       </div>
-      <button class="app-menu-install" id="install-button" type="button" hidden>
+      <button
+        class="app-menu-install"
+        id="install-button"
+        type="button"
+        aria-expanded="false"
+        aria-controls="install-help"
+      >
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
           <path d="M12 3v10m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
         <span>Install app</span>
       </button>
+      <div class="app-menu-install-help" id="install-help" hidden>
+        <div class="app-menu-install-help-head">
+          <p class="app-menu-install-help-title">Install as an app</p>
+          <button
+            class="app-menu-install-help-close"
+            id="install-help-close"
+            type="button"
+            aria-label="Close install help"
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <ol>
+          <li>Open this page in a normal <b>Google Chrome</b> tab — not Incognito, an app, or an in-app browser.</li>
+          <li>Tap <b>⋮</b> and choose <b>Install app</b>. On some versions it is <b>Add to Home screen</b> or <b>Install and create shortcut</b>.</li>
+          <li>Launch it from the home screen; it opens without the address bar.</li>
+        </ol>
+        <p class="app-menu-install-help-note">
+          No option? Update Chrome, turn off Desktop site, and remove any older Yesoul shortcut or install first. Chrome will not offer it again while the app is already installed.
+        </p>
+        <a class="app-menu-install-chrome" id="open-in-chrome" hidden>Open this page in Chrome</a>
+      </div>
       <button class="connect app-menu-connect" id="connect-button" type="button">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M17.71 7.71 12 2h-1v7.59L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71-4.3-4.29 4.3-4.29ZM13 5.83l1.88 1.88L13 9.59V5.83Zm1.88 10.46L13 18.17v-3.76l1.88 1.88Z" fill="currentColor" />

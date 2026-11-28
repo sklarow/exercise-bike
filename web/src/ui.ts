@@ -50,6 +50,9 @@ export interface Elements {
   connectButton: HTMLButtonElement;
   connectLabel: HTMLElement;
   installButton: HTMLButtonElement;
+  installHelp: HTMLElement;
+  installHelpClose: HTMLButtonElement;
+  openInChrome: HTMLAnchorElement;
   viewTabs: HTMLButtonElement[];
   themeToggle: HTMLButtonElement;
   metricsView: HTMLElement;
@@ -157,6 +160,9 @@ export function getElements(): Elements {
     connectButton: byId<HTMLButtonElement>('connect-button'),
     connectLabel: byId('connect-label'),
     installButton: byId<HTMLButtonElement>('install-button'),
+    installHelp: byId('install-help'),
+    installHelpClose: byId<HTMLButtonElement>('install-help-close'),
+    openInChrome: byId<HTMLAnchorElement>('open-in-chrome'),
     viewTabs: Array.from(document.querySelectorAll<HTMLButtonElement>('.app-menu-view')),
     themeToggle: byId<HTMLButtonElement>('theme-toggle'),
     metricsView: byId('metrics-view'),

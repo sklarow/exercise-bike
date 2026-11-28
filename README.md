@@ -178,11 +178,18 @@ Append `?mock=1` to the URL to open a simulation panel (reopened from the **Sim*
 
 ### Install on the tablet (PWA)
 
-The deployed dashboard is an installable **Progressive Web App**. On the tablet's Chrome, open the site, then use Chrome's **Install app** action (⋮ menu or the install icon in the address bar). When Chrome offers it, the app menu also shows a large **Install app** button. Launch the installed app from the home screen and it opens **standalone — no address bar** — with the status bar and safe areas accounted for.
+The deployed dashboard is an installable **Progressive Web App**. On the tablet's Chrome, open the site, then use Chrome's **Install app** action (⋮ menu or the install icon in the address bar). The app menu also has an **Install app** button: when Chrome offers its native prompt it opens that; otherwise it shows the install steps (including the Incognito warning) and, on Android, an **Open this page in Chrome** link. Launch the installed app from the home screen and it opens **standalone — no address bar** — with the status bar and safe areas accounted for.
 
 - Web Bluetooth works inside the installed app; grant **Nearby devices** when prompted.
 - A service worker caches the app shell and hashed assets in production builds. After the first online load, the interface can open with no network — useful if Wi-Fi drops while the bike is still connected over Bluetooth. New deploys are picked up by the next online load.
 - The install option only appears on HTTPS (or localhost in a production preview). It is not shown when the app is already installed.
+
+If Chrome Android has no Install entry:
+
+1. Open the page directly in Chrome — not from a link preview, social app, or in-app browser. Chrome may label the action **Install app**, **Add to Home screen**, or **Install and create shortcut**.
+2. Use a normal tab (not Incognito), make sure **Desktop site** is off, and update Chrome.
+3. If an older shortcut or app named Yesoul exists, remove it from the home screen and Android Settings → Apps, clear the site's Chrome storage, reload, and try again.
+4. Chrome only offers installation after its installability checks and engagement heuristics pass; keep the tab open briefly and interact with it.
 
 Requirements and notes:
 
