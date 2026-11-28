@@ -10,5 +10,5 @@
     "isolatedModules": true,
     "types": ["web-bluetooth", "vite/client"]
   },
-  "include": ["src/**/*.ts", "../src/ftms.ts"]
+  "include": ["src/**/*.ts", "../src/ftms.ts", "../src/hr-zones.ts"]
 }

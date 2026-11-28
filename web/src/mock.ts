@@ -4,6 +4,8 @@
  * once closed; the "Sim" button reopens it.
  */
 import type { IndoorBikeData } from '../../src/ftms';
+import { heartRateZone, heartRateZoneRange, maxHeartRate, zoneColor } from '../../src/hr-zones';
+import { loadAge } from './profile';
 
 const SPEED_PER_RPM = 0.3797;
 
@@ -37,6 +39,8 @@ export function createMockController(onSample: (sample: MockSample) => void): Mo
   const powerValue = element<HTMLElement>('mock-power-value');
   const resistanceValue = element<HTMLElement>('mock-resistance-value');
   const heartRateValue = element<HTMLElement>('mock-hr-value');
+  const zoneDot = element<HTMLElement>('mock-zone-dot');
+  const zoneLabel = element<HTMLElement>('mock-zone');
 
   let elapsed = 0;
   let distance = 0;
@@ -103,6 +107,15 @@ export function createMockController(onSample: (sample: MockSample) => void): Mo
       cadence = 0;
       power = 0;
     }
+
+    const maxHr = maxHeartRate(loadAge());
+    const zone = heartRateZone(heartRate, maxHr);
+    const [zoneLow, zoneHigh] = heartRateZoneRange(zone, maxHr);
+    zoneDot.style.background = zoneColor(zone);
+    zoneLabel.textContent =
+      zone === 0
+        ? `Below zone 1 · under ${Math.round(maxHr * 0.5)} bpm`
+        : `Zone ${zone} · ${zoneLow}–${zoneHigh} bpm`;
 
     const speed = cadence * SPEED_PER_RPM;
 

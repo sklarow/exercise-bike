@@ -1,4 +1,6 @@
 import { formatDuration, type BikeState } from '../../src/ftms';
+import { MAX_AGE, MIN_AGE, maxHeartRate } from '../../src/hr-zones';
+import { loadAge, saveAge } from './profile';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
 export type ActivityState = 'unknown' | 'idle' | 'riding';
@@ -31,6 +33,8 @@ export interface Elements {
   rideCadence: HTMLElement;
   rideSpeed: HTMLElement;
   rideElapsed: HTMLElement;
+  ageInput: HTMLInputElement;
+  maxHr: HTMLElement;
   hint: HTMLElement;
   power: HTMLElement;
   cadence: HTMLElement;
@@ -67,6 +71,8 @@ export function getElements(): Elements {
     rideCadence: byId('ride-cadence'),
     rideSpeed: byId('ride-speed'),
     rideElapsed: byId('ride-elapsed'),
+    ageInput: byId<HTMLInputElement>('age-input'),
+    maxHr: byId('max-hr'),
     hint: byId('hint'),
     power: byId('power-value'),
     cadence: byId('cadence-value'),
@@ -151,6 +157,26 @@ export function render(els: Elements, state: ViewState): void {
   setValue(els.rideCadence, integer(bike?.instantaneousCadence));
   setValue(els.rideSpeed, oneDecimal(bike?.instantaneousSpeed));
   setValue(els.rideElapsed, bike?.elapsedTime === undefined ? '—' : formatDuration(bike.elapsedTime));
+}
+
+export function initProfile(els: Elements): void {
+  const age = loadAge();
+  els.ageInput.value = String(age);
+  els.maxHr.textContent = String(maxHeartRate(age));
+
+  els.ageInput.addEventListener('input', () => {
+    const parsed = Number(els.ageInput.value);
+    if (Number.isFinite(parsed) && parsed >= MIN_AGE && parsed <= MAX_AGE) {
+      saveAge(parsed);
+      els.maxHr.textContent = String(maxHeartRate(parsed));
+    }
+  });
+
+  els.ageInput.addEventListener('blur', () => {
+    const normalized = saveAge(Number(els.ageInput.value));
+    els.ageInput.value = String(normalized);
+    els.maxHr.textContent = String(maxHeartRate(normalized));
+  });
 }
 
 export function applyMode(els: Elements, mode: ViewMode): void {

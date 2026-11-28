@@ -329,6 +329,65 @@ body {
   text-wrap: pretty;
 }
 
+.profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+}
+
+.profile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.profile-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.profile-controls {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.profile-age {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ink-secondary);
+}
+
+.profile-age input {
+  width: 76px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.profile-mhr {
+  font-size: 14px;
+  color: var(--ink-secondary);
+}
+
+.profile-mhr b {
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
 .app[data-connection='disconnected'] .hero-value,
 .app[data-connection='disconnected'] .tile-value {
   color: var(--ink-secondary);
@@ -632,6 +691,23 @@ body.riding .placeholder {
 
 .mock-field input:disabled {
   opacity: 0.5;
+}
+
+.mock-zone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 8px;
+  font-size: 13px;
+  color: rgba(220, 238, 255, 0.8);
+}
+
+.mock-zone-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #898781;
+  flex: none;
 }
 
 .mock-note {

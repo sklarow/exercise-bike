@@ -103,6 +103,28 @@
             <p class="tile-value"><span id="calories-value">—</span><span class="unit">kcal</span></p>
           </article>
         </section>
+
+        <article class="card profile" aria-labelledby="profile-label">
+          <div class="profile-copy">
+            <h2 class="label" id="profile-label">Heart rate profile</h2>
+            <p class="profile-note">Max HR = 220 − age. Used for training zones.</p>
+          </div>
+          <div class="profile-controls">
+            <label class="profile-age">
+              Age
+              <input
+                type="number"
+                id="age-input"
+                min="10"
+                max="100"
+                step="1"
+                inputmode="numeric"
+                value="35"
+              />
+            </label>
+            <span class="profile-mhr">Max HR <b id="max-hr">185</b> bpm</span>
+          </div>
+        </article>
       </section>
 
       <section class="ride-hud" id="ride-hud" hidden aria-label="Ride telemetry">
@@ -162,6 +184,11 @@
         <span class="mock-label">Heart rate <b id="mock-hr-value">120</b> bpm</span>
         <input type="range" id="mock-hr" min="40" max="200" step="1" value="120" />
       </label>
+
+      <p class="mock-zone">
+        <span class="mock-zone-dot" id="mock-zone-dot"></span>
+        <span id="mock-zone">—</span>
+      </p>
 
       <label class="mock-check">
         <input type="checkbox" id="mock-auto" />

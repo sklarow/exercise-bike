@@ -7,6 +7,7 @@ import { createTunnel, type TunnelHandle } from './tunnel';
 import {
   getElements,
   hasSavedDevice,
+  initProfile,
   initTheme,
   render,
   renderHint,
@@ -21,6 +22,7 @@ const DEVICE_KEY = 'yesoul-device-id';
 
 const els = getElements();
 initTheme();
+initProfile(els);
 updateThemeButtonLabel(els.themeToggle);
 
 const tunnelCanvas = document.getElementById('tunnel');

@@ -144,13 +144,19 @@ What it shows: **Power** as the hero figure, then Cadence, Speed, Resistance (wi
 
 ### Ride view
 
-The **Ride** toggle switches to a full-screen neon tunnel driven by the bike: ring and particle travel follows speed, while the core pulse and slow rotation follow cadence. A minimal HUD overlays power, cadence, speed, and elapsed. Motion respects `prefers-reduced-motion`.
+The **Ride** toggle switches to a full-screen neon road in the spirit of Top Gear (SNES). The road scrolls with speed, bends through procedurally generated left/right sections, and rolls over gentle hills. Neon poles line both edges and their glow pulses with cadence. A minimal HUD overlays power, cadence, speed, and elapsed. Motion respects `prefers-reduced-motion`.
 
-Roadmap: when the Polar H9 arrives, the tunnel will adopt a five-zone heart-rate palette (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and beat faster as heart rate rises.
+Motion feel is tuned in `web/src/tunnel.ts` (`SPEED_UNITS_PER_KMH` for travel pace, the pole interval for scenery density).
+
+Roadmap: when the Polar H9 arrives, the road will adopt a five-zone heart-rate palette (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and beat faster as heart rate rises.
+
+### Heart-rate profile
+
+The metrics view has an age setting. Max heart rate uses **MHR = 220 − age**, stored locally, and the five zones use the standard 50/60/70/80/90% bands. The age drives the zone readout in the simulation panel today and will drive the ride palette once the Polar H9 is connected.
 
 ### Simulation mode
 
-Append `?mock=1` to the URL to open a simulation panel with sliders for cadence, power, resistance, and heart rate, plus idle and auto-vary modes. It feeds the same state as live BLE data, so every view — including the tunnel — can be exercised without a workout. The connection chip reads **Simulated**; tapping Connect stops the simulation and connects the real bike.
+Append `?mock=1` to the URL to open a simulation panel with sliders for cadence, power, resistance, and heart rate, plus idle and auto-vary modes. It feeds the same state as live BLE data, so every view — including the road — can be exercised without a workout, and it shows the current heart-rate zone. The connection chip reads **Simulated**; tapping Connect stops the simulation and connects the real bike.
 
 Requirements and notes:
 
@@ -195,7 +201,9 @@ src/
   noble.ts       adapter handling, scanning, bike detection
   gatt.ts        GATT tree dump + device-info/FTMS feature decoding
   ftms.ts        pure FTMS decoders (Indoor Bike Data, Training Status)
+  hr-zones.ts    max heart rate (220 - age) and five-zone mapping
   ftms.test.ts   tests built from the Yesoul S3 packet fixtures
+  hr-zones.test.ts
   uuids.ts       UUID name tables
   util.ts        timeout/delay/hex helpers
 web/
@@ -203,8 +211,9 @@ web/
   src/
     main.ts      dashboard bootstrap and state
     ble.ts       Web Bluetooth connect + notifications
-    tunnel.ts    neon ride-view renderer
+    tunnel.ts    neon pseudo-3D road renderer
     mock.ts      ?mock=1 simulation panel
+    profile.ts   persisted age setting
     ui.ts        tile rendering and theme
     styles.css   palette and layout
   public/        favicon
