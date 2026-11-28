@@ -120,6 +120,7 @@ export interface Elements {
   cockpitTimeLabel: HTMLElement;
   cockpitTimeValue: HTMLElement;
   cockpitTimeSub: HTMLElement;
+  cockpitFooter: HTMLElement;
   programPause: HTMLButtonElement;
   programStop: HTMLButtonElement;
   programFocus: HTMLElement;
@@ -231,6 +232,7 @@ export function getElements(): Elements {
     cockpitTimeLabel: byId('cockpit-time-label'),
     cockpitTimeValue: byId('cockpit-time-value'),
     cockpitTimeSub: byId('cockpit-time-sub'),
+    cockpitFooter: byId('cockpit-footer'),
     programPause: byId<HTMLButtonElement>('program-pause'),
     programStop: byId<HTMLButtonElement>('program-stop'),
     programFocus: byId('program-focus'),
@@ -652,11 +654,13 @@ function renderCockpit(
   }
 
   if (active && position) {
+    els.cockpitFooter.hidden = false;
     els.programFocus.textContent = position.phase.focus;
     els.programNext.textContent = programView?.next
       ? `Next: ${programView.next.title} · ${formatRpm(programView.next)}`
       : 'Next: finish';
   } else {
+    els.cockpitFooter.hidden = true;
     els.programFocus.textContent = '';
     els.programNext.textContent = '';
   }
