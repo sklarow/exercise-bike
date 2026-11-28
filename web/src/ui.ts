@@ -128,6 +128,7 @@ export interface Elements {
   rideTimeValue: HTMLElement;
   programPause: HTMLButtonElement;
   programStop: HTMLButtonElement;
+  rideReset: HTMLButtonElement;
 
   programFinish: HTMLElement;
   programFinishTitle: HTMLElement;
@@ -238,6 +239,7 @@ export function getElements(): Elements {
     rideTimeValue: byId('ride-time-value'),
     programPause: byId<HTMLButtonElement>('program-pause'),
     programStop: byId<HTMLButtonElement>('program-stop'),
+    rideReset: byId<HTMLButtonElement>('ride-reset'),
 
     programFinish: byId('program-finish'),
     programFinishTitle: byId('program-finish-title'),
@@ -607,10 +609,13 @@ function renderRideDashboard(
     els.ridePhaseNote.hidden = !adjusting || !programView?.waitingForActivity;
   }
 
-  const showControls = active && status !== 'finished';
-  els.rideControls.hidden = !showControls;
-  if (showControls) {
-    els.programPause.hidden = adjusting;
+  const showProgramControls = active && status !== 'finished';
+  const showReset = !active;
+  els.rideControls.hidden = !showProgramControls && !showReset;
+  els.programPause.hidden = !showProgramControls || adjusting;
+  els.programStop.hidden = !showProgramControls;
+  els.rideReset.hidden = !showReset;
+  if (showProgramControls) {
     els.programPause.dataset.state = paused ? 'paused' : 'running';
     els.programPause.setAttribute('aria-label', paused ? 'Resume program' : 'Pause program');
   }

@@ -1046,6 +1046,11 @@ body.riding .placeholder {
   color: var(--ride-on-variant);
 }
 
+.ride-control-reset {
+  background: var(--ride-accent-container);
+  color: var(--ride-accent);
+}
+
 @keyframes pause-blink {
   0%,
   100% {

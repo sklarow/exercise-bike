@@ -57,6 +57,8 @@ const programSpeed = Number.isFinite(rawProgramSpeed) && rawProgramSpeed > 0 ? r
 
 let connection: BikeConnection | undefined;
 let bikeState: BikeState | undefined;
+let sessionOffsets = { elapsed: 0, distance: 0, energy: 0 };
+let lastRawCounters = { elapsed: 0, distance: 0, energy: 0 };
 let wakeLock: WakeLockSentinel | undefined;
 let mock: MockController | undefined;
 let simulating = false;
@@ -108,16 +110,71 @@ function setMenuOpen(open: boolean): void {
 
 function feedRideScene(): void {
   rideScene?.setMotion(
-    bikeState?.instantaneousSpeed ?? 0,
-    bikeState?.instantaneousCadence ?? 0,
-    bikeState?.totalDistance,
+    view.bike?.instantaneousSpeed ?? 0,
+    view.bike?.instantaneousCadence ?? 0,
+    view.bike?.totalDistance,
   );
-  rideScene?.setHeartRate(bikeState?.heartRate, maxHeartRate(loadAge()));
+  rideScene?.setHeartRate(view.bike?.heartRate, maxHeartRate(loadAge()));
 }
 
 function resetRideScene(): void {
   rideScene?.setMotion(0, 0);
   rideScene?.setHeartRate(undefined, maxHeartRate(loadAge()));
+}
+
+function sessionValue(value: number | undefined, offset: number): number | undefined {
+  if (value === undefined) return undefined;
+  return Math.max(0, value - offset);
+}
+
+/** Keep the app's elapsed/distance/calories relative to a reset point. */
+function sessionBike(): BikeState | undefined {
+  if (!bikeState) return undefined;
+  return {
+    ...bikeState,
+    elapsedTime: sessionValue(bikeState.elapsedTime, sessionOffsets.elapsed),
+    totalDistance: sessionValue(bikeState.totalDistance, sessionOffsets.distance),
+    totalEnergy: sessionValue(bikeState.totalEnergy, sessionOffsets.energy),
+  };
+}
+
+function noteRawCounters(): void {
+  if (!bikeState) return;
+  if (bikeState.elapsedTime !== undefined) {
+    if (bikeState.elapsedTime < lastRawCounters.elapsed) sessionOffsets.elapsed = 0;
+    lastRawCounters.elapsed = bikeState.elapsedTime;
+  }
+  if (bikeState.totalDistance !== undefined) {
+    if (bikeState.totalDistance < lastRawCounters.distance) sessionOffsets.distance = 0;
+    lastRawCounters.distance = bikeState.totalDistance;
+  }
+  if (bikeState.totalEnergy !== undefined) {
+    if (bikeState.totalEnergy < lastRawCounters.energy) sessionOffsets.energy = 0;
+    lastRawCounters.energy = bikeState.totalEnergy;
+  }
+}
+
+/** Re-render telemetry using the current session offsets. */
+function syncBike(activity?: 'riding' | 'idle'): void {
+  noteRawCounters();
+  const session = sessionBike();
+  update(activity ? { bike: session, activity } : { bike: session });
+  feedRideScene();
+  programPlayer.setActive(isActivityActive());
+}
+
+function resetSessionStats(includeElapsed = false): void {
+  sessionOffsets = {
+    elapsed: includeElapsed ? (bikeState?.elapsedTime ?? 0) : sessionOffsets.elapsed,
+    distance: bikeState?.totalDistance ?? 0,
+    energy: bikeState?.totalEnergy ?? 0,
+  };
+  syncBike();
+}
+
+function clearSessionStats(): void {
+  sessionOffsets = { elapsed: 0, distance: 0, energy: 0 };
+  lastRawCounters = { elapsed: 0, distance: 0, energy: 0 };
 }
 
 function setMode(mode: ViewMode): void {
@@ -147,6 +204,7 @@ async function releaseWakeLock(): Promise<void> {
 
 async function connect(): Promise<void> {
   update({ connection: 'connecting', error: undefined });
+  clearSessionStats();
   programPlayer.setActive(false);
 
   try {
@@ -154,9 +212,7 @@ async function connect(): Promise<void> {
       {
         onData: (data) => {
           bikeState = mergeBikeState(bikeState, data);
-          update({ bike: bikeState });
-          feedRideScene();
-          programPlayer.setActive(isActivityActive());
+          syncBike();
         },
         onTrainingStatus: (status) => {
           update({ activity: status.code === 0x01 ? 'idle' : 'riding' });
@@ -201,6 +257,7 @@ function stopSimulation(): void {
   simulating = false;
   mock?.stop();
   bikeState = undefined;
+  clearSessionStats();
   programPlayer.setActive(false);
   resetRideScene();
   update({ simulated: false, connection: 'disconnected', activity: 'unknown', bike: undefined });
@@ -310,6 +367,7 @@ function toggleProgramPause(): void {
 function startProgram(program: WorkoutProgram): void {
   closeProgramModal(false);
   resetProgramDetails(els);
+  resetSessionStats();
   programPlayer.setActive(isActivityActive());
   programPlayer.start(program);
   setMode('ride');
@@ -337,8 +395,13 @@ let stopTrigger: HTMLElement | undefined;
 
 function openStopConfirm(trigger: HTMLElement): void {
   const status = view.program?.status;
-  if (!status || status === 'idle' || status === 'finished') {
+  if (!status || status === 'idle') {
     programPlayer.stop();
+    return;
+  }
+  if (status === 'finished') {
+    programPlayer.stop();
+    resetSessionStats();
     return;
   }
   stopTrigger = trigger;
@@ -359,6 +422,7 @@ function closeStopConfirm(refocus = true): void {
 function confirmStopProgram(): void {
   closeStopConfirm(false);
   programPlayer.stop();
+  resetSessionStats();
   els.menuToggle.focus();
 }
 
@@ -375,8 +439,10 @@ els.programsPause.addEventListener('click', toggleProgramPause);
 els.programStop.addEventListener('click', () => openStopConfirm(els.programStop));
 els.programsStop.addEventListener('click', () => openStopConfirm(els.programsStop));
 els.programsRide.addEventListener('click', () => setMode('ride'));
+els.rideReset.addEventListener('click', () => resetSessionStats(true));
 els.programFinishDone.addEventListener('click', () => {
   programPlayer.done();
+  resetSessionStats();
   setMode('programs');
 });
 els.stopConfirmCancel.addEventListener('click', () => closeStopConfirm());
@@ -408,9 +474,7 @@ if (mockEnabled) {
     // FTMS packets omit fields they don't carry; the mock's heart-rate toggle
     // must clear the last value rather than leave a stale reading.
     if (sample.data.heartRate === undefined) delete bikeState.heartRate;
-    update({ bike: bikeState, activity: sample.activity });
-    feedRideScene();
-    programPlayer.setActive(isActivityActive());
+    syncBike(sample.activity);
   });
   simulating = true;
   update({ simulated: true, connection: 'connected', activity: 'riding' });
