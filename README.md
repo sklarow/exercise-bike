@@ -1,0 +1,205 @@
+# Yesoul S3 BLE telemetry PoC
+
+Read-only proof of concept that talks directly to a Yesoul S3 indoor bike over Bluetooth LE, without the vendor app. Two ways to use it:
+
+- **CLI (macOS)** — find the bike, dump its full GATT profile, and stream decoded telemetry to the terminal.
+- **Web dashboard (Android / Chrome)** — a glanceable phone or tablet dashboard that connects to the bike directly via Web Bluetooth. No backend, no Mac required while riding.
+
+## What the research found
+
+The S3 is a standard **Bluetooth FTMS** (Fitness Machine Service) device, so no proprietary protocol is needed for reading.
+
+| Fact | Detail |
+|---|---|
+| Advertising name | `YESOUL<serial>` on the tested unit (observed `YESOUL2802298`); other units report `YS_G1_xxxxxx` |
+| Service | FTMS `0x1826` |
+| Data characteristic | Indoor Bike Data `0x2AD2` (notify) |
+| Manufacturer | `FUJIAN YESOUL` via Device Information `0x180A` / `0x2A29` (some units have a Huawei console) |
+| Resistance | Manual knob with 100 levels; reported over BLE as 0-100, but **not settable** |
+| Third-party apps | Yesoul officially supports Zwift / Kinomap / ROUVY |
+
+Evidence: [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift), which matches `YS_G1_` in `src/devices/bluetooth.cpp`; [TrackMyIndoorWorkout](https://deepwiki.com/TrackMyIndoorWorkout/TrackMyIndoorWorkout/3-workout-recording-system), which has an explicit Yesoul S3 descriptor and S3 packet fixtures; [Yesoul's third-party app guide](https://support.yesoulfitness.com/hc/en-001/articles/53047667311387-How-to-Connect-Your-YESOUL-Bike-to-Third-Party-Cycling-Apps-Kinomap-Zwift-ROUVY).
+
+Some older Yesoul models (S1/M1) use a legacy proprietary service (`0xFFF0` service, `0xFFF1` write, `0xFFF4` notify) instead of FTMS. `npm run dump` reports whether that service is present on this unit.
+
+### Confirmed on a real S3
+
+- Two interleaved packet shapes arrive at about 1 Hz, matching the predicted Type A and Type B layouts. Run with `--json` to confirm the raw flags and lengths.
+- Resistance tracks the manual knob on a 0-100 scale (16 through 100 were observed) and power rises with it: ~35 W at level 16, ~163 W at level 99.
+- When pedaling stops, the bike **auto-pauses**: elapsed time, distance, and calories freeze while it keeps sending the same idle frame (0 rpm, 0 W). Values in the terminal therefore stop advancing even though notifications continue.
+
+### Device profile of the tested unit
+
+From `npm run dump` on `YESOUL2802298`:
+
+| Field | Value |
+|---|---|
+| Model | `ys-001` |
+| Manufacturer | `YESOUL` |
+| Hardware | `STAYTRUE_S1_MAIN_V1.01` |
+| Firmware / software | `V135` / `V4.0.2_20220112` |
+| Battery service (`0x180F`) | present; 79% when dumped |
+| FTMS features | Cadence, Total Distance, Resistance Level, Expended Energy, Elapsed Time, Power Measurement |
+| Target-setting features | **none** |
+| Supported resistance range | 0.0 - 100.0, increment 1.0 |
+| Supported speed range | 7.59 - 94.94 km/h |
+| Supported power range | 0 - 999 W |
+| Heart rate | not supported (range 0 - 0) |
+
+Consequences:
+
+- `target=0x00000000` means the FTMS Control Point has no target resistance/speed/power support. The manual knob is the only resistance input.
+- The bike never sets Average Speed, Heart Rate, MET, or Remaining Time in its data packets, so the decoder simply omits those fields.
+- Training Status (`0x2AD3`) reports Idle while the bike is auto-paused — a cleaner idle signal than watching the timer freeze.
+- The legacy Yesoul service (`0xFFF0`) is present alongside FTMS. `0xFFF1`, `0xFFF3`, and `0xFFF5` are readable and all return `f5 10 10 20 f6`, which looks like a framed `0xF5 ... 0xF6` command/state buffer. Unresolved, and not needed for telemetry.
+- `0xD18D2C10-C44C-11E8-A355-529269FB1459` is Huawei's "Fitness Extension Data" write channel. Per [Huawei's documentation](https://developer.huawei.com/consumer/en/doc/HMSCore-Guides-V5/extension-data-0000001050145332-V5), it carries phone-side heart rate, calories, and step count to the machine's display; on treadmills it also carries an unlock code. Nothing here needs it.
+- Service `0xFAB0` (write/notify characteristics, unidentified) remains unknown.
+
+### The key quirk: two alternating packet types
+
+Neither packet contains everything, so the decoder merges the latest of each into one state.
+
+**Type A** — 6 bytes, flags `0x0800`: instantaneous speed + elapsed time
+
+| Raw | Decoded |
+|---|---|
+| `00 08 16 0A 35 00` | 25.82 km/h, 53 s |
+| `00 08 28 08 77 00` | 20.88 km/h, 119 s |
+
+**Type B** — 18 bytes, flags `0x01F5`: cadence + distance + resistance + power + energy
+
+| Raw | Decoded |
+|---|---|
+| `F5 01 88 00 F6 00 00 35 00 6B 00 47 00 04 00 FF FF FF` | 68 rpm, 246 m, res 53, 107 W, avg 71 W, 4 kcal |
+| `F5 01 6E 00 84 02 00 34 00 4C 00 57 00 0D 00 FF FF FF` | 55 rpm, 644 m, res 52, 76 W, avg 87 W, 13 kcal |
+
+Observed resistance values (52–53) fit a 0–100 scale. `0xFFFF` and `0xFF` are "unavailable" sentinels.
+
+### Decode order (FTMS 1.0)
+
+Flags are uint16 little-endian. Bit 0 is inverted — speed is present when bit 0 is **clear**. Fields are then consumed sequentially, only when their bit is set:
+
+1. bit 0=0 → Instantaneous Speed, uint16, ÷100 km/h
+2. bit 1 → Average Speed, uint16, ÷100 km/h
+3. bit 2 → Instantaneous Cadence, uint16, ÷2 rpm
+4. bit 3 → Average Cadence, uint16, ÷2 rpm
+5. bit 4 → Total Distance, uint24, m
+6. bit 5 → Resistance Level, **sint16**
+7. bit 6 → Instantaneous Power, sint16, W
+8. bit 7 → Average Power, sint16, W
+9. bit 8 → Total Energy uint16 + Energy/Hour uint16 + Energy/Minute uint8
+10. bit 9 → Heart Rate, uint8
+11. bit 10 → Metabolic Equivalent, uint8, ÷10
+12. bit 11 → Elapsed Time, uint16, s
+13. bit 12 → Remaining Time, uint16, s
+
+Resistance being sint16 rather than uint8 is verified against the captured packets: with uint8 the power value lands at the wrong offset.
+
+## Setup
+
+Requires Node 18+ (developed on Node 24). The CLI needs macOS (CoreBluetooth via noble); the web dashboard is static and runs in Chrome/Edge on Android or desktop. Dependencies are prebuilt — no compilation.
+
+```bash
+npm install
+npm test        # decoder tests, no bike needed
+```
+
+The first CLI run triggers a macOS Bluetooth permission prompt for your terminal. If it never appears, enable the terminal under **System Settings → Privacy & Security → Bluetooth**.
+
+## Usage
+
+```bash
+npm run scan                 # list nearby BLE devices and flag the bike
+npm run dump                 # connect and print the full GATT tree
+npm run live                 # stream decoded telemetry
+```
+
+All commands accept `--name <substring>` (pick a device by advertised name) and `--timeout <seconds>` (scan duration, default 10).
+
+`live` also accepts:
+
+- `--json` — one JSON object per notification, including raw hex. Ideal for capture:
+  ```bash
+  mkdir -p logs && npm run live -- --json | tee logs/session.jsonl
+  ```
+- `--raw` — append packet hex to each human-readable line.
+
+Example `live` output:
+
+```
+[18:04:12.3]   25.82 km/h    68 rpm    107 W     246 m     4 kcal  res  53  t 0:53
+```
+
+## Web dashboard (Android / Chrome)
+
+`web/` is a static single-page dashboard that connects to the bike directly with Web Bluetooth — no server, no backend. The tablet talks to the bike itself.
+
+```bash
+npm run web:dev      # local dev server (Vite prints the URL)
+npm run web:build    # static output in web/dist
+npm run web:preview  # serve the production build locally
+```
+
+What it shows: **Power** as the hero figure, then Cadence, Speed, Resistance (with a meter), Elapsed, Distance, and Calories. A status chip flips to **Idle** when the bike auto-pauses, so frozen totals aren't mistaken for a bug. It reconnects without the device chooser after the first grant, and keeps the screen awake while connected.
+
+Requirements and notes:
+
+- Chrome or Edge on Android (or desktop). Web Bluetooth is **not** available in Safari, Firefox, or any iOS browser.
+- The page must be served over **HTTPS or localhost**; a LAN IP over plain HTTP will not expose the API.
+- On Android 12+ grant the **Nearby devices** permission; on older versions, Location must be on for BLE scanning.
+- The bike accepts one connection at a time — close the YESOUL app first.
+- Pedal once to wake the bike before tapping Connect.
+
+### Hosting
+
+`.github/workflows/pages.yml` builds `web/` and deploys `web/dist` to GitHub Pages on every push to `main`, at `https://sklarow.github.io/exercise-bike/`. The page is static and sends no data anywhere.
+
+## Recommended first run
+
+1. `npm test` — confirms the decoder against the Yesoul S3 packet fixtures.
+2. `npm run scan` — look for an entry named `YESOUL*` or `YS_G1_*`. Pedal once if nothing shows.
+3. `npm run dump` — save the output. This is the authoritative profile of the unit: services, firmware strings, FTMS feature bits, supported ranges, and whether the legacy `0xFFF0` service exists.
+4. `npm run live` — pedal and compare against the bike's own console. Turn the resistance knob and watch the reported value change.
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| `No BLE devices found` | Bike asleep (pedal once), or Bluetooth is off |
+| `No Yesoul bike found` | The YESOUL phone app holds the single BLE connection — force-quit it |
+| `Bluetooth access denied` | Enable your terminal under System Settings → Privacy & Security → Bluetooth |
+| FTMS service not found | Run `npm run dump`. If the unit only exposes `0xFFF0`, it uses the legacy protocol — port `yesoulbike.cpp` from qdomyos-zwift |
+| Multiple FTMS devices found | Pass `--name <substring>` |
+
+## Notes on macOS BLE
+
+- macOS identifies peripherals by a host-specific UUID, not a MAC address; `peripheral.id` is that UUID.
+- CoreBluetooth returns an empty `advertisement.serviceUuids` for every device. Detection therefore uses the advertised name and manufacturer data first, then falls back to a **service-filtered scan** for FTMS `0x1826`, which lets CoreBluetooth do the matching.
+- Manufacturer data is available — the scan output prints the company id (Yesoul's legacy id is `0x027D`).
+
+## Project layout
+
+```
+src/
+  index.ts       CLI: scan | dump | live
+  noble.ts       adapter handling, scanning, bike detection
+  gatt.ts        GATT tree dump + device-info/FTMS feature decoding
+  ftms.ts        pure FTMS decoders (Indoor Bike Data, Training Status)
+  ftms.test.ts   tests built from the Yesoul S3 packet fixtures
+  uuids.ts       UUID name tables
+  util.ts        timeout/delay/hex helpers
+web/
+  index.html
+  src/
+    main.ts      dashboard bootstrap and state
+    ble.ts       Web Bluetooth connect + notifications
+    ui.ts        tile rendering and theme
+    styles.css   palette and layout
+  public/        favicon
+vite.config.mts   web build config
+.github/workflows/pages.yml
+```
+
+## Out of scope
+
+Resistance control, Zwift bridging, workout recording/export, charts, and heart-rate strap pairing. The decoder in `src/ftms.ts` is the reusable core for all of them.

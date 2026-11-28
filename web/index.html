@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)" />
+    <title>Yesoul S3</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      html { background: #f9f9f7; }
+      @media (prefers-color-scheme: dark) { html { background: #0d0d0d; } }
+    </style>
+  </head>
+  <body>
+    <main class="app" id="app" data-connection="disconnected">
+      <header class="header">
+        <div class="header-main">
+          <h1 class="title">Yesoul S3</h1>
+          <div class="chips">
+            <span class="chip" id="connection-chip" data-state="disconnected" role="status" aria-live="polite">
+              <span class="chip-dot" aria-hidden="true"></span>
+              <span id="connection-text">Disconnected</span>
+            </span>
+            <span class="chip" id="activity-chip" data-state="idle" hidden>
+              <span class="chip-dot" aria-hidden="true"></span>
+              <span id="activity-text">Idle</span>
+            </span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span class="battery" id="battery" hidden></span>
+          <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to dark theme">
+            <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+            </svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+              <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button class="connect" id="connect-button" type="button">Connect</button>
+        </div>
+      </header>
+
+      <section class="main-grid">
+        <article class="card hero" aria-labelledby="power-label">
+          <h2 class="label" id="power-label">Power</h2>
+          <p class="hero-value"><span id="power-value">—</span><span class="unit">W</span></p>
+        </article>
+
+        <div class="kpi-grid">
+          <article class="card tile">
+            <h2 class="label">Cadence</h2>
+            <p class="tile-value"><span id="cadence-value">—</span><span class="unit">rpm</span></p>
+          </article>
+          <article class="card tile">
+            <h2 class="label">Speed</h2>
+            <p class="tile-value"><span id="speed-value">—</span><span class="unit">km/h</span></p>
+          </article>
+          <article class="card tile">
+            <h2 class="label">Resistance</h2>
+            <p class="tile-value"><span id="resistance-value">—</span><span class="unit">/ 100</span></p>
+            <div
+              class="meter"
+              id="resistance-meter"
+              role="progressbar"
+              aria-label="Resistance level"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <div class="meter-fill" id="resistance-fill"></div>
+            </div>
+          </article>
+          <article class="card tile">
+            <h2 class="label">Elapsed</h2>
+            <p class="tile-value"><span id="elapsed-value">—</span></p>
+          </article>
+        </div>
+      </section>
+
+      <section class="secondary-grid">
+        <article class="card tile">
+          <h2 class="label">Distance</h2>
+          <p class="tile-value"><span id="distance-value">—</span><span class="unit" id="distance-unit">m</span></p>
+        </article>
+        <article class="card tile">
+          <h2 class="label">Calories</h2>
+          <p class="tile-value"><span id="calories-value">—</span><span class="unit">kcal</span></p>
+        </article>
+      </section>
+
+      <p class="hint" id="hint"></p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

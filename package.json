@@ -1,0 +1,28 @@
+{
+  "name": "exercise-bike",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only BLE telemetry PoC for the Yesoul S3 exercise bike",
+  "type": "commonjs",
+  "scripts": {
+    "scan": "tsx src/index.ts scan",
+    "dump": "tsx src/index.ts dump",
+    "live": "tsx src/index.ts live",
+    "test": "node --import tsx --test src/ftms.test.ts",
+    "typecheck": "tsc --noEmit",
+    "typecheck:web": "tsc -p web/tsconfig.json --noEmit",
+    "web:dev": "vite",
+    "web:build": "vite build",
+    "web:preview": "vite preview"
+  },
+  "dependencies": {
+    "@stoprocent/noble": "^2.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/web-bluetooth": "^0.0.22",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vite": "^8.4.0"
+  }
+}
