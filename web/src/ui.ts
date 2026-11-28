@@ -748,7 +748,7 @@ function renderProgram(els: Elements, state: ViewState): void {
     const cadencePercent = score?.cadencePercent ?? 0;
     const resistancePercent = score?.resistancePercent ?? 0;
 
-    els.programFinishTitle.textContent = programView.program.name;
+    els.programFinishTitle.textContent = `${programView.program.name} - ${formatDuration(programView.total)}`;
     els.finishScore.textContent = String(scoreValue);
     els.finishGrade.textContent = scoreGrade(scoreValue);
     els.finishCadence.textContent = `${cadencePercent}%`;
@@ -764,7 +764,7 @@ function renderProgram(els: Elements, state: ViewState): void {
     const distanceText = distance.value === '—' ? '—' : `${distance.value} ${distance.unit}`;
     const calories =
       finish?.energy === undefined ? '—' : `${Math.round(finish.energy)} kcal`;
-    els.programFinishStats.textContent = `${formatDuration(programView.total)} · ${distanceText} · ${calories}`;
+    els.programFinishStats.textContent = `${distanceText} · ${calories}`;
   }
 
   // Only phase changes and GO are announced; the ticking timer is silent.
