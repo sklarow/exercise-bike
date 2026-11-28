@@ -26,14 +26,18 @@
       data-state="disconnected"
     >
       <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true">
-        <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+        <path d="M4 7h16v2H4V7Zm0 5h16v2H4v-2Zm0 5h16v2H4v-2Z" fill="currentColor" />
       </svg>
     </button>
     <div class="menu-backdrop" id="menu-backdrop" hidden aria-hidden="true"></div>
     <aside class="app-menu" id="app-menu" hidden aria-label="App menu">
       <div class="app-menu-head">
         <p class="app-menu-title">Yesoul S3</p>
-        <button class="app-menu-close" id="menu-close" type="button" aria-label="Close menu">×</button>
+        <button class="app-menu-close" id="menu-close" type="button" aria-label="Close menu">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </button>
       </div>
       <div class="app-menu-status">
         <span class="chip" id="connection-chip" data-state="disconnected" role="status" aria-live="polite">
@@ -47,9 +51,24 @@
         <span class="battery" id="battery" hidden></span>
       </div>
       <nav class="app-menu-nav" aria-label="Views">
-        <button class="app-menu-view" type="button" data-view="metrics" aria-current="page">Metrics</button>
-        <button class="app-menu-view" type="button" data-view="programs">Programs</button>
-        <button class="app-menu-view" type="button" data-view="ride">Ride</button>
+        <button class="app-menu-view" type="button" data-view="metrics" aria-current="page">
+          <svg class="app-menu-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm8 0h8v-9h-8v9Zm0-16v5h8V4h-8Z" fill="currentColor" />
+          </svg>
+          <span>Metrics</span>
+        </button>
+        <button class="app-menu-view" type="button" data-view="programs">
+          <svg class="app-menu-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M6.5 8v8M9.5 6.5v11M14.5 6.5v11M17.5 8v8M4 10h2.5M4 14h2.5M17.5 10H20M17.5 14H20M9.5 12h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <span>Programs</span>
+        </button>
+        <button class="app-menu-view" type="button" data-view="ride">
+          <svg class="app-menu-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M6 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8.5 7h4a3 3 0 0 1 0 6h-3a3 3 0 0 0 0 6h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+          <span>Ride</span>
+        </button>
       </nav>
       <div class="app-menu-actions">
         <button class="app-menu-theme" id="theme-toggle" type="button" aria-label="Switch to dark theme">
@@ -62,7 +81,12 @@
           </svg>
           <span>Appearance</span>
         </button>
-        <button class="connect" id="connect-button" type="button">Connect</button>
+        <button class="connect" id="connect-button" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M17.71 7.71 12 2h-1v7.59L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71-4.3-4.29 4.3-4.29ZM13 5.83l1.88 1.88L13 9.59V5.83Zm1.88 10.46L13 18.17v-3.76l1.88 1.88Z" fill="currentColor" />
+          </svg>
+          <span id="connect-label">Connect</span>
+        </button>
       </div>
     </aside>
 
@@ -159,14 +183,42 @@
             </div>
           </div>
           <div class="program-progress" aria-hidden="true"><div class="program-progress-fill" id="programs-progress"></div></div>
-          <p class="program-focus" id="programs-focus"></p>
           <p class="program-targets-text" id="programs-targets-text"></p>
           <p class="program-state-note" id="programs-state-note"></p>
           <p class="program-next" id="programs-next"></p>
           <div class="program-active-actions">
-            <button class="program-button" id="programs-pause" type="button">Pause</button>
-            <button class="program-button" id="programs-stop" type="button">Stop</button>
-            <button class="program-button primary" id="programs-ride" type="button">Ride view</button>
+            <button
+              class="program-icon-button program-icon-pause"
+              id="programs-pause"
+              type="button"
+              aria-label="Pause program"
+              data-state="running"
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <rect x="6.75" y="5" width="3.75" height="14" rx="1.6" fill="currentColor" />
+                <rect x="13.5" y="5" width="3.75" height="14" rx="1.6" fill="currentColor" />
+              </svg>
+            </button>
+            <button
+              class="program-icon-button"
+              id="programs-stop"
+              type="button"
+              aria-label="Stop program"
+              data-state="running"
+            >
+              <svg class="icon-stop" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <rect x="6.5" y="6.5" width="11" height="11" rx="1.8" fill="currentColor" />
+              </svg>
+              <svg class="icon-check" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path d="m5 12.5 4.2 4.2L19 6.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <button class="program-button primary program-ride-button" id="programs-ride" type="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M6 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8.5 7h4a3 3 0 0 1 0 6h-3a3 3 0 0 0 0 6h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+              </svg>
+              Ride view
+            </button>
           </div>
         </section>
 
@@ -176,7 +228,12 @@
               <h2 class="program-card-title" id="program-card-title">Cadence HIIT</h2>
               <div class="program-meta" id="program-meta" aria-label="Program summary"></div>
             </div>
-            <button class="program-button primary" id="program-start" type="button">Start program</button>
+            <button class="program-button primary" id="program-start" type="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M8 5v14l11-7z" fill="currentColor" />
+              </svg>
+              Start program
+            </button>
           </div>
           <p class="program-card-desc">
             10-minute alternating cadence HIIT: four high-intensity intervals with a quick warm-up and cool-down.
@@ -196,7 +253,9 @@
               type="button"
               aria-label="Close phase details"
             >
-              ×
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
             </button>
           </div>
           <div class="program-plan-head">
@@ -208,92 +267,98 @@
               aria-expanded="false"
               aria-controls="program-plan"
             >
-              Show details
+              <span id="program-details-label">Show details</span>
+              <svg class="program-details-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M7.4 9.4 12 14l4.6-4.6L18 10.8l-6 6-6-6z" fill="currentColor" />
+              </svg>
             </button>
           </div>
           <div class="program-plan" id="program-plan"></div>
         </article>
       </section>
 
-      <section class="ride-cockpit" id="ride-cockpit" hidden aria-label="Ride metrics">
-        <header class="cockpit-head">
-          <div class="cockpit-heading">
-            <p class="cockpit-program" id="cockpit-program"></p>
-            <p class="cockpit-phase" id="cockpit-phase"></p>
-            <p class="cockpit-state-note" id="cockpit-state-note" hidden></p>
-          </div>
-          <div class="cockpit-controls" id="cockpit-controls" hidden>
-            <button class="cockpit-button" id="program-pause" type="button">Pause</button>
-            <button class="cockpit-button" id="program-stop" type="button">Stop</button>
-          </div>
-        </header>
-
-        <div class="cockpit-metrics">
-          <article class="cockpit-metric" id="cockpit-cadence" data-state="">
-            <h2 class="cockpit-label">Cadence</h2>
-            <p class="cockpit-value">
-              <span id="cockpit-cadence-value">—</span><span class="cockpit-unit">rpm</span>
-            </p>
-            <p class="cockpit-goal" id="cockpit-cadence-goal"></p>
-            <p class="cockpit-feedback" id="cockpit-cadence-feedback"></p>
-          </article>
-
-          <article class="cockpit-metric" id="cockpit-resistance" data-state="">
-            <h2 class="cockpit-label">Resistance</h2>
-            <p class="cockpit-value">
-              <span id="cockpit-resistance-value">—</span><span class="cockpit-unit">/100</span>
-            </p>
-            <p class="cockpit-goal" id="cockpit-resistance-goal"></p>
-            <p class="cockpit-feedback" id="cockpit-resistance-feedback"></p>
-          </article>
-
-          <article class="cockpit-metric" id="cockpit-hr">
-            <h2 class="cockpit-label">Heart rate</h2>
-            <p class="cockpit-value">
-              <span id="cockpit-hr-value">—</span><span class="cockpit-unit">bpm</span>
-            </p>
-            <p class="cockpit-zone">
-              <span class="cockpit-zone-dot" id="cockpit-hr-dot"></span>
-              <span id="cockpit-hr-zone">No heart rate</span>
-            </p>
-          </article>
-
-          <article class="cockpit-metric" id="cockpit-time">
-            <h2 class="cockpit-label" id="cockpit-time-label">Elapsed</h2>
-            <p class="cockpit-value"><span id="cockpit-time-value">—</span></p>
-            <p class="cockpit-time-sub" id="cockpit-time-sub"></p>
-          </article>
-        </div>
-
-        <div class="cockpit-footer" id="cockpit-footer">
-          <p class="cockpit-focus" id="program-focus"></p>
-          <p class="cockpit-next" id="program-next"></p>
-        </div>
-      </section>
-
-      <section class="program-transition" id="program-transition" hidden aria-label="New phase">
-        <p class="program-overlay-kicker">New phase</p>
-        <p class="program-transition-title" id="program-transition-title"></p>
-        <p class="program-transition-targets" id="program-transition-targets"></p>
-      </section>
-
-      <section class="ride-hud" id="ride-hud" hidden aria-label="Ride telemetry">
+      <section class="ride-hud" id="ride-hud" hidden aria-label="Ride dashboard">
         <div class="ride-hud-inner">
-          <div class="ride-metric">
-            <span class="ride-label">Power</span>
-            <span class="ride-value"><span id="ride-power">—</span><span class="unit">W</span></span>
+          <header class="ride-head">
+            <h2 class="ride-phase" id="ride-phase">Free ride</h2>
+            <div class="ride-controls" id="ride-controls" hidden>
+              <button
+                class="ride-control-button ride-control-pause"
+                id="program-pause"
+                type="button"
+                aria-label="Pause program"
+                data-state="running"
+              >
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                  <rect x="6.75" y="5" width="3.75" height="14" rx="1.6" fill="currentColor" />
+                  <rect x="13.5" y="5" width="3.75" height="14" rx="1.6" fill="currentColor" />
+                </svg>
+              </button>
+              <button
+                class="ride-control-button ride-control-stop"
+                id="program-stop"
+                type="button"
+                aria-label="Stop program"
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <rect x="6.5" y="6.5" width="11" height="11" rx="1.8" fill="currentColor" />
+                </svg>
+              </button>
+            </div>
+          </header>
+
+          <div class="ride-primary">
+            <article class="ride-metric ride-metric-primary" id="ride-cadence-tile">
+              <h3 class="ride-metric-label">Cadence</h3>
+              <p class="ride-metric-value">
+                <span id="ride-cadence-value">—</span><span class="ride-metric-unit">rpm</span>
+              </p>
+              <p class="ride-feedback" id="ride-cadence-feedback" hidden></p>
+            </article>
+
+            <article class="ride-metric ride-metric-primary" id="ride-resistance-tile">
+              <h3 class="ride-metric-label">Resistance</h3>
+              <p class="ride-metric-value">
+                <span id="ride-resistance-value">—</span><span class="ride-metric-unit">/100</span>
+              </p>
+              <p class="ride-feedback" id="ride-resistance-feedback" hidden></p>
+            </article>
+
+            <article class="ride-metric ride-metric-primary" id="ride-hr-tile">
+              <h3 class="ride-metric-label">Heart rate</h3>
+              <p class="ride-metric-value">
+                <span id="ride-hr-value">—</span><span class="ride-metric-unit">bpm</span>
+              </p>
+              <p class="ride-zone">
+                <span class="ride-zone-dot" id="ride-hr-dot"></span>
+                <span id="ride-hr-zone">No heart rate</span>
+              </p>
+            </article>
+
+            <article class="ride-metric ride-metric-primary" id="ride-time-tile">
+              <h3 class="ride-metric-label" id="ride-time-label">Elapsed</h3>
+              <p class="ride-metric-value"><span id="ride-time-value">—</span></p>
+              <p class="ride-sub" id="ride-time-sub"></p>
+            </article>
           </div>
-          <div class="ride-metric">
-            <span class="ride-label">Speed</span>
-            <span class="ride-value"><span id="ride-speed">—</span><span class="unit">km/h</span></span>
-          </div>
-          <div class="ride-metric">
-            <span class="ride-label">Distance</span>
-            <span class="ride-value"><span id="ride-distance">—</span><span class="unit" id="ride-distance-unit">m</span></span>
-          </div>
-          <div class="ride-metric">
-            <span class="ride-label">Calories</span>
-            <span class="ride-value"><span id="ride-calories">—</span><span class="unit">kcal</span></span>
+
+          <div class="ride-secondary">
+            <div class="ride-metric ride-metric-secondary">
+              <span class="ride-secondary-label">Power</span>
+              <span class="ride-secondary-value"><span id="ride-power">—</span><span class="ride-secondary-unit">W</span></span>
+            </div>
+            <div class="ride-metric ride-metric-secondary">
+              <span class="ride-secondary-label">Speed</span>
+              <span class="ride-secondary-value"><span id="ride-speed">—</span><span class="ride-secondary-unit">km/h</span></span>
+            </div>
+            <div class="ride-metric ride-metric-secondary">
+              <span class="ride-secondary-label">Distance</span>
+              <span class="ride-secondary-value"><span id="ride-distance">—</span><span class="ride-secondary-unit" id="ride-distance-unit">m</span></span>
+            </div>
+            <div class="ride-metric ride-metric-secondary">
+              <span class="ride-secondary-label">Calories</span>
+              <span class="ride-secondary-value"><span id="ride-calories">—</span><span class="ride-secondary-unit">kcal</span></span>
+            </div>
           </div>
         </div>
       </section>
@@ -307,7 +372,12 @@
         <p class="program-countdown-number" id="program-countdown-number">5</p>
         <p class="program-countdown-note" id="program-countdown-note">Start pedaling to begin</p>
         <p class="program-countdown-phase" id="program-countdown-phase"></p>
-        <button class="program-button" id="program-countdown-cancel" type="button">Cancel</button>
+        <button class="program-button" id="program-countdown-cancel" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          Cancel
+        </button>
       </div>
     </div>
 
@@ -316,13 +386,23 @@
         <p class="program-overlay-kicker">Program complete</p>
         <h2 class="program-finish-title" id="program-finish-title">Cadence HIIT</h2>
         <p class="program-finish-stats" id="program-finish-stats"></p>
-        <button class="program-button primary" id="program-finish-done" type="button">Done</button>
+        <button class="program-button primary" id="program-finish-done" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="m5 12.5 4.2 4.2L19 6.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          Done
+        </button>
       </div>
     </div>
 
     <span class="sr-only" id="program-live" aria-live="polite"></span>
 
-    <button class="mock-fab" id="mock-fab" type="button" hidden>Sim</button>
+    <button class="mock-fab" id="mock-fab" type="button" hidden>
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M4 7h10M18 7h2M4 17h4M12 17h8M7 4v6M17 14v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+      <span>Sim</span>
+    </button>
     <aside class="mock-panel" id="mock-panel" hidden aria-label="Simulated inputs">
       <div class="mock-head">
         <h2 class="mock-title">Simulation</h2>
