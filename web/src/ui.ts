@@ -87,6 +87,7 @@ export interface Elements {
   programsView: HTMLElement;
   programStart: HTMLButtonElement;
   programMore: HTMLButtonElement;
+  programTime: HTMLElement;
   programMeta: HTMLElement;
   programTimeline: HTMLElement;
   programTimelineHint: HTMLElement;
@@ -206,6 +207,7 @@ export function getElements(): Elements {
     programsView: byId('programs-view'),
     programStart: byId<HTMLButtonElement>('program-start'),
     programMore: byId<HTMLButtonElement>('program-more'),
+    programTime: byId('program-time'),
     programMeta: byId('program-meta'),
     programTimeline: byId('program-timeline'),
     programTimelineHint: byId('program-timeline-hint'),
@@ -365,8 +367,9 @@ export function initProgramUI(els: Elements): void {
   els.programTimeline.replaceChildren();
   els.programPlan.replaceChildren();
 
+  els.programTime.textContent = formatDuration(programDuration(CADENCE_HIIT));
+
   const metaItems = [
-    { value: PROGRAM_MINUTES, label: 'min' },
     { value: PROGRAM_INTERVALS, label: 'intervals' },
     { value: PROGRAM_PHASES, label: 'phases' },
   ];
