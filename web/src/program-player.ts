@@ -21,7 +21,7 @@ export interface ProgramView {
   showTransition: boolean;
 }
 
-const INITIAL_ADJUSTMENT_SECONDS = 10;
+const INITIAL_ADJUSTMENT_SECONDS = 30;
 const GRACE_MS = 3000;
 const TRANSITION_MS = 4000;
 const TICK_MS = 100;

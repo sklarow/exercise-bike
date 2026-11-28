@@ -567,9 +567,9 @@ function renderRideDashboard(
   const paused = status === 'auto-paused' || status === 'manual-paused';
 
   const showTopPhase = active && status !== 'finished' && phase !== undefined;
-  // The 10-second adjustment cue is for the initial adjustment and for later
-  // phases. The first phase follows that adjustment directly, so it would only
-  // repeat the same cue.
+  // The violet cue runs for the whole initial adjustment and for the first
+  // 10 seconds of later phases. The first phase follows that adjustment
+  // directly, so it would only repeat the same cue.
   const phaseStarting =
     showTopPhase &&
     (adjusting ||
