@@ -15,11 +15,13 @@ import type { RideSceneHandle } from './ride-scene';
 
 const TRACK_LENGTH = 30000; // metres per loop
 const ROAD_HALF_WIDTH = 4;
-const CAMERA_HEIGHT = 1.6;
+const CAMERA_HEIGHT = 1.45;
 const LOOK_AHEAD = 35;
 const GEOMETRY_STEP = 10;
 const EXTENSION = 260;
-const POLE_INTERVAL = 25;
+/** Poles are decorative: tighter spacing raises the perceived speed without
+ *  changing the distance mapping. 19 m ≈ passing cues 30% more often than 25 m. */
+const POLE_INTERVAL = 19;
 const MILESTONE_INTERVAL = 500;
 const SMOOTHING_TAU = 0.4;
 
@@ -246,7 +248,7 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   scene.background = new THREE.Color(0x03040a);
   scene.fog = new THREE.FogExp2(0x03040a, 0.007);
 
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 600);
+  const camera = new THREE.PerspectiveCamera(76, 1, 0.1, 600);
   const road = buildRoadGeometry();
   scene.add(
     new THREE.Mesh(
