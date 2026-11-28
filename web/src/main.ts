@@ -415,6 +415,10 @@ document.addEventListener('keydown', (event) => {
     closeStopConfirm();
     return;
   }
+  if (!els.resetConfirm.hidden) {
+    closeResetConfirm();
+    return;
+  }
   if (!els.programModal.hidden) {
     closeProgramModal();
     return;
@@ -500,6 +504,29 @@ function confirmStopProgram(): void {
   els.menuToggle.focus();
 }
 
+let resetTrigger: HTMLElement | undefined;
+
+function openResetConfirm(trigger: HTMLElement): void {
+  resetTrigger = trigger;
+  els.resetConfirm.hidden = false;
+  els.resetConfirmCancel.focus();
+}
+
+function closeResetConfirm(refocus = true): void {
+  if (els.resetConfirm.hidden) return;
+  els.resetConfirm.hidden = true;
+  const trigger = resetTrigger;
+  resetTrigger = undefined;
+  if (!refocus) return;
+  if (trigger && trigger.offsetParent !== null) trigger.focus();
+  else els.menuToggle.focus();
+}
+
+function confirmResetRide(): void {
+  closeResetConfirm();
+  resetSessionStats(true);
+}
+
 els.programStart.addEventListener('click', () => startProgram(CADENCE_HIIT));
 els.programMore.addEventListener('click', () => openProgramModal(els.programMore));
 els.programModalClose.addEventListener('click', () => closeProgramModal());
@@ -513,7 +540,12 @@ els.programsPause.addEventListener('click', toggleProgramPause);
 els.programStop.addEventListener('click', () => openStopConfirm(els.programStop));
 els.programsStop.addEventListener('click', () => openStopConfirm(els.programsStop));
 els.programsRide.addEventListener('click', () => setMode('ride'));
-els.rideReset.addEventListener('click', () => resetSessionStats(true));
+els.rideReset.addEventListener('click', () => openResetConfirm(els.rideReset));
+els.resetConfirmCancel.addEventListener('click', () => closeResetConfirm());
+els.resetConfirmAccept.addEventListener('click', confirmResetRide);
+els.resetConfirm.addEventListener('click', (event) => {
+  if (event.target === els.resetConfirm) closeResetConfirm();
+});
 els.programFinishDone.addEventListener('click', () => {
   programPlayer.done();
   resetSessionStats();

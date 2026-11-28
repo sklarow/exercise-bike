@@ -154,6 +154,9 @@ export interface Elements {
   stopConfirm: HTMLElement;
   stopConfirmCancel: HTMLButtonElement;
   stopConfirmAccept: HTMLButtonElement;
+  resetConfirm: HTMLElement;
+  resetConfirmCancel: HTMLButtonElement;
+  resetConfirmAccept: HTMLButtonElement;
   programLive: HTMLElement;
 }
 
@@ -274,6 +277,9 @@ export function getElements(): Elements {
     stopConfirm: byId('stop-confirm'),
     stopConfirmCancel: byId<HTMLButtonElement>('stop-confirm-cancel'),
     stopConfirmAccept: byId<HTMLButtonElement>('stop-confirm-accept'),
+    resetConfirm: byId('reset-confirm'),
+    resetConfirmCancel: byId<HTMLButtonElement>('reset-confirm-cancel'),
+    resetConfirmAccept: byId<HTMLButtonElement>('reset-confirm-accept'),
     programLive: byId('program-live'),
   };
 }
