@@ -74,6 +74,7 @@ export interface Elements {
 
   programsView: HTMLElement;
   programStart: HTMLButtonElement;
+  programMore: HTMLButtonElement;
   programMeta: HTMLElement;
   programTimeline: HTMLElement;
   programTimelineHint: HTMLElement;
@@ -83,9 +84,11 @@ export interface Elements {
   programPhaseDetailTargets: HTMLElement;
   programPhaseDetailFocus: HTMLElement;
   programPhaseDetailClose: HTMLButtonElement;
-  programDetailsToggle: HTMLButtonElement;
-  programDetailsLabel: HTMLElement;
   programPlan: HTMLElement;
+  programModal: HTMLElement;
+  programModalClose: HTMLButtonElement;
+  programModalCancel: HTMLButtonElement;
+  programModalStart: HTMLButtonElement;
   programActive: HTMLElement;
   programsMeta: HTMLElement;
   programsKind: HTMLElement;
@@ -178,6 +181,7 @@ export function getElements(): Elements {
 
     programsView: byId('programs-view'),
     programStart: byId<HTMLButtonElement>('program-start'),
+    programMore: byId<HTMLButtonElement>('program-more'),
     programMeta: byId('program-meta'),
     programTimeline: byId('program-timeline'),
     programTimelineHint: byId('program-timeline-hint'),
@@ -187,9 +191,11 @@ export function getElements(): Elements {
     programPhaseDetailTargets: byId('program-phase-detail-targets'),
     programPhaseDetailFocus: byId('program-phase-detail-focus'),
     programPhaseDetailClose: byId<HTMLButtonElement>('program-phase-detail-close'),
-    programDetailsToggle: byId<HTMLButtonElement>('program-details-toggle'),
-    programDetailsLabel: byId('program-details-label'),
     programPlan: byId('program-plan'),
+    programModal: byId('program-modal'),
+    programModalClose: byId<HTMLButtonElement>('program-modal-close'),
+    programModalCancel: byId<HTMLButtonElement>('program-modal-cancel'),
+    programModalStart: byId<HTMLButtonElement>('program-modal-start'),
     programActive: byId('program-active'),
     programsMeta: byId('programs-meta'),
     programsKind: byId('programs-kind'),
@@ -346,15 +352,6 @@ export function initProgramUI(els: Elements): void {
 
   els.programPhaseDetail.hidden = true;
   els.programTimelineHint.hidden = false;
-  els.programPlan.classList.remove('expanded');
-  els.programDetailsToggle.setAttribute('aria-expanded', 'false');
-  els.programDetailsLabel.textContent = 'Show details';
-
-  els.programDetailsToggle.onclick = () => {
-    const expanded = els.programPlan.classList.toggle('expanded');
-    els.programDetailsToggle.setAttribute('aria-expanded', String(expanded));
-    els.programDetailsLabel.textContent = expanded ? 'Hide details' : 'Show details';
-  };
 
   els.programPhaseDetailClose.onclick = () => {
     closePhaseDetail(els);
@@ -537,9 +534,21 @@ function renderRideDashboard(
   const paused = status === 'auto-paused' || status === 'manual-paused';
 
   const showTopPhase = active && position !== null && status !== 'arming' && status !== 'finished';
+  const phaseStarting =
+    showTopPhase && status === 'running' && position !== null && position.phaseElapsed < 10;
+  const phaseEnding =
+    showTopPhase && status === 'running' && position !== null && position.phaseRemaining <= 10;
+
   els.ridePhaseTop.hidden = !showTopPhase;
+  els.ridePhaseTop.dataset.state = !showTopPhase
+    ? ''
+    : phaseStarting
+      ? 'starting'
+      : phaseEnding
+        ? 'ending'
+        : '';
   if (showTopPhase && position) {
-    els.ridePhaseName.textContent = position.phase.title;
+    els.ridePhaseName.textContent = `Phase: ${position.phase.title}`;
     els.ridePhaseCountdown.textContent = formatDuration(
       Math.max(0, Math.ceil(position.phaseRemaining)),
     );
@@ -615,6 +624,7 @@ function renderProgram(els: Elements, state: ViewState): void {
   const status = programView?.status;
 
   els.programStart.disabled = active;
+  els.programModalStart.disabled = active;
   els.programActive.hidden = !active;
 
   const position = programView?.position ?? null;

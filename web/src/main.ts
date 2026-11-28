@@ -219,6 +219,10 @@ document.addEventListener('keydown', (event) => {
     closeStopConfirm();
     return;
   }
+  if (!els.programModal.hidden) {
+    closeProgramModal();
+    return;
+  }
   if (!els.menuPanel.hidden) setMenuOpen(false);
 });
 
@@ -239,10 +243,29 @@ function toggleProgramPause(): void {
 }
 
 function startProgram(program: WorkoutProgram): void {
+  closeProgramModal(false);
   resetProgramDetails(els);
   programPlayer.setActive(isActivityActive());
   programPlayer.start(program);
   setMode('ride');
+}
+
+let programModalTrigger: HTMLElement | undefined;
+
+function openProgramModal(trigger: HTMLElement): void {
+  programModalTrigger = trigger;
+  els.programModal.hidden = false;
+  els.programModalClose.focus();
+}
+
+function closeProgramModal(refocus = true): void {
+  if (els.programModal.hidden) return;
+  els.programModal.hidden = true;
+  const trigger = programModalTrigger;
+  programModalTrigger = undefined;
+  if (!refocus) return;
+  if (trigger && trigger.offsetParent !== null) trigger.focus();
+  else els.menuToggle.focus();
 }
 
 let stopTrigger: HTMLElement | undefined;
@@ -275,6 +298,13 @@ function confirmStopProgram(): void {
 }
 
 els.programStart.addEventListener('click', () => startProgram(CADENCE_HIIT));
+els.programMore.addEventListener('click', () => openProgramModal(els.programMore));
+els.programModalClose.addEventListener('click', () => closeProgramModal());
+els.programModalCancel.addEventListener('click', () => closeProgramModal());
+els.programModalStart.addEventListener('click', () => startProgram(CADENCE_HIIT));
+els.programModal.addEventListener('click', (event) => {
+  if (event.target === els.programModal) closeProgramModal();
+});
 els.programPause.addEventListener('click', toggleProgramPause);
 els.programsPause.addEventListener('click', toggleProgramPause);
 els.programStop.addEventListener('click', () => openStopConfirm(els.programStop));
@@ -311,6 +341,9 @@ if (mockEnabled) {
   mock = createMockController((sample) => {
     if (!simulating) return;
     bikeState = mergeBikeState(bikeState, sample.data);
+    // FTMS packets omit fields they don't carry; the mock's heart-rate toggle
+    // must clear the last value rather than leave a stale reading.
+    if (sample.data.heartRate === undefined) delete bikeState.heartRate;
     update({ bike: bikeState, activity: sample.activity });
     feedRideScene();
     programPlayer.setActive(isActivityActive());

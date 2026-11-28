@@ -34,6 +34,7 @@ export function createMockController(onSample: (sample: MockSample) => void): Mo
   const powerInput = element<HTMLInputElement>('mock-power');
   const resistanceInput = element<HTMLInputElement>('mock-resistance');
   const heartRateInput = element<HTMLInputElement>('mock-hr');
+  const heartRateConnectedInput = element<HTMLInputElement>('mock-hr-connected');
   const autoInput = element<HTMLInputElement>('mock-auto');
   const cadenceValue = element<HTMLElement>('mock-cadence-value');
   const powerValue = element<HTMLElement>('mock-power-value');
@@ -64,7 +65,7 @@ export function createMockController(onSample: (sample: MockSample) => void): Mo
     const auto = autoInput.checked;
     cadenceInput.disabled = auto;
     powerInput.disabled = auto;
-    heartRateInput.disabled = auto;
+    heartRateInput.disabled = auto || !heartRateConnectedInput.checked;
   }
 
   cadenceInput.addEventListener('input', updateReadouts);
@@ -72,6 +73,7 @@ export function createMockController(onSample: (sample: MockSample) => void): Mo
   resistanceInput.addEventListener('input', updateReadouts);
   heartRateInput.addEventListener('input', updateReadouts);
   autoInput.addEventListener('change', syncAutoMode);
+  heartRateConnectedInput.addEventListener('change', syncAutoMode);
   fab.addEventListener('click', () => setPanelOpen(true));
   close.addEventListener('click', () => setPanelOpen(false));
 
@@ -108,14 +110,20 @@ export function createMockController(onSample: (sample: MockSample) => void): Mo
       power = 0;
     }
 
+    const heartRateConnected = heartRateConnectedInput.checked;
     const maxHr = maxHeartRate(loadAge());
     const zone = heartRateZone(heartRate, maxHr);
     const [zoneLow, zoneHigh] = heartRateZoneRange(zone, maxHr);
-    zoneDot.style.background = zoneColor(zone);
-    zoneLabel.textContent =
-      zone === 0
-        ? `Below zone 1 · under ${Math.round(maxHr * 0.5)} bpm`
-        : `Zone ${zone} · ${zoneLow}–${zoneHigh} bpm`;
+    if (heartRateConnected) {
+      zoneDot.style.background = zoneColor(zone);
+      zoneLabel.textContent =
+        zone === 0
+          ? `Below zone 1 · under ${Math.round(maxHr * 0.5)} bpm`
+          : `Zone ${zone} · ${zoneLow}–${zoneHigh} bpm`;
+    } else {
+      zoneDot.style.background = '#898781';
+      zoneLabel.textContent = 'No heart rate · rainbow follows cadence';
+    }
 
     const speed = cadence * SPEED_PER_RPM;
 
@@ -132,7 +140,7 @@ export function createMockController(onSample: (sample: MockSample) => void): Mo
         instantaneousCadence: Number(cadence.toFixed(1)),
         instantaneousPower: Math.round(power),
         resistanceLevel: resistance,
-        heartRate: Math.round(heartRate),
+        heartRate: heartRateConnected ? Math.round(heartRate) : undefined,
         totalDistance: Math.round(distance),
         totalEnergy: Math.round(energy),
         elapsedTime: Math.round(elapsed),

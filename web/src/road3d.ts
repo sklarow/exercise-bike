@@ -1,6 +1,7 @@
 /**
  * Three.js ride scene: a neon road with curves, hills, roadside poles,
- * distance milestones, and heart-rate zone colouring.
+ * distance milestones, and heart-rate zone colouring. Without a heart-rate
+ * signal the palette becomes a cadence-driven rainbow.
  *
  * Distance drives the camera position; speed/cadence are smoothed so the
  * 1 Hz bike packets don't make the motion jumpy.
@@ -24,6 +25,8 @@ const EXTENSION = 260;
 const POLE_INTERVAL = 19;
 const MILESTONE_INTERVAL = 500;
 const SMOOTHING_TAU = 0.4;
+/** Rainbow cycles per pedal revolution when no heart-rate strap is present. */
+const RAINBOW_CYCLES_PER_REV = 0.14;
 
 function pathX(z: number): number {
   return 50 * Math.sin((z / 1000) * Math.PI * 2) + 18 * Math.sin((z / 500) * Math.PI * 2);
@@ -252,7 +255,7 @@ interface Streak {
 function buildSpeedStreaks(): {
   mesh: THREE.LineSegments;
   update: (dt: number, cameraZ: number, speedKmh: number) => void;
-  setColor: (color: string) => void;
+  setColor: (color: THREE.ColorRepresentation) => void;
 } {
   const COUNT = 80;
   const geometry = new THREE.BufferGeometry();
@@ -316,7 +319,7 @@ function buildSpeedStreaks(): {
   return {
     mesh,
     update,
-    setColor(color: string) {
+    setColor(color: THREE.ColorRepresentation) {
       material.color.set(color);
     },
   };
@@ -418,6 +421,9 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   let maxHr = 0;
   let hasHeartRate = false;
   let heartPhase = 0;
+  let rainbowPhase = 0.52;
+  const rainbowLeft = new THREE.Color();
+  const rainbowRight = new THREE.Color();
   let milestoneLoop = 0;
 
   function updateMilestoneLabels(loop: number): void {
@@ -483,6 +489,20 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
     const amount = hasHeartRate ? 0.06 + 0.14 * intensity : 0.03;
     bloom.strength = 0.7 * (1 - amount + amount * beat);
 
+    if (!hasHeartRate) {
+      // Tie the rainbow to pedal speed: one hue sweep every ~7 revolutions,
+      // so it freezes when the rider stops and quickens with cadence.
+      rainbowPhase =
+        (rainbowPhase + (Math.max(0, displayCadence) / 60) * dt * RAINBOW_CYCLES_PER_REV) % 1;
+      rainbowLeft.setHSL(rainbowPhase, 1, 0.55);
+      rainbowRight.setHSL((rainbowPhase + 0.12) % 1, 1, 0.55);
+      leftEdgeMaterial.color.copy(rainbowLeft);
+      rightEdgeMaterial.color.copy(rainbowRight);
+      poleMaterial.color.copy(rainbowLeft).multiplyScalar(0.65);
+      streaks.setColor(rainbowLeft);
+      skyMaterial.uniforms.horizonColor.value.copy(rainbowLeft).multiplyScalar(0.12);
+    }
+
     updateMilestoneLabels(Math.floor(displayDistance / TRACK_LENGTH));
 
     const z = displayDistance % TRACK_LENGTH;
@@ -536,12 +556,9 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
         // poles carry the full zone colour.
         skyMaterial.uniforms.horizonColor.value.set(primary).multiplyScalar(0.12);
       } else {
+        // The render loop paints the cadence-driven rainbow while there is no
+        // heart-rate signal.
         hasHeartRate = false;
-        leftEdgeMaterial.color.set(0x3fdcff);
-        rightEdgeMaterial.color.set(0xff4fd8);
-        poleMaterial.color.set(0x2a9ec0);
-        streaks.setColor('#3fdcff');
-        skyMaterial.uniforms.horizonColor.value.set(0x1b3a6b);
       }
     },
     start() {
