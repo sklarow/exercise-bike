@@ -18,6 +18,7 @@ import {
   type WorkoutPhase,
 } from '../../src/program';
 import type { ProgramScoreResult } from '../../src/program-score';
+import type { SessionAverageValues } from '../../src/session-averages';
 import { loadAge, saveAge } from './profile';
 import type { ProgramView } from './program-player';
 
@@ -35,6 +36,7 @@ export interface ViewState {
   activity: ActivityState;
   mode: ViewMode;
   bike?: BikeState;
+  averages?: SessionAverageValues;
   battery?: number;
   error?: string;
   unsupported?: boolean;
@@ -67,9 +69,11 @@ export interface Elements {
   rideHud: HTMLElement;
   ridePower: HTMLElement;
   rideSpeed: HTMLElement;
+  rideSpeedAvg: HTMLElement;
   rideDistance: HTMLElement;
   rideDistanceUnit: HTMLElement;
   rideCalories: HTMLElement;
+  rideCaloriesAvg: HTMLElement;
   ageInput: HTMLInputElement;
   maxHr: HTMLElement;
   hint: HTMLElement;
@@ -126,11 +130,14 @@ export interface Elements {
   rideControls: HTMLElement;
   rideCadenceTile: HTMLElement;
   rideCadenceValue: HTMLElement;
+  rideCadenceAvg: HTMLElement;
   rideCadenceFeedback: HTMLElement;
   rideResistanceTile: HTMLElement;
   rideResistanceValue: HTMLElement;
+  rideResistanceAvg: HTMLElement;
   rideResistanceFeedback: HTMLElement;
   rideHrValue: HTMLElement;
+  rideHrAvg: HTMLElement;
   rideHrZone: HTMLElement;
   rideHrDot: HTMLElement;
   rideTimeLabel: HTMLElement;
@@ -190,9 +197,11 @@ export function getElements(): Elements {
     rideHud: byId('ride-hud'),
     ridePower: byId('ride-power'),
     rideSpeed: byId('ride-speed'),
+    rideSpeedAvg: byId('ride-speed-avg'),
     rideDistance: byId('ride-distance'),
     rideDistanceUnit: byId('ride-distance-unit'),
     rideCalories: byId('ride-calories'),
+    rideCaloriesAvg: byId('ride-calories-avg'),
     ageInput: byId<HTMLInputElement>('age-input'),
     maxHr: byId('max-hr'),
     hint: byId('hint'),
@@ -249,11 +258,14 @@ export function getElements(): Elements {
     rideControls: byId('ride-controls'),
     rideCadenceTile: byId('ride-cadence-tile'),
     rideCadenceValue: byId('ride-cadence-value'),
+    rideCadenceAvg: byId('ride-cadence-avg'),
     rideCadenceFeedback: byId('ride-cadence-feedback'),
     rideResistanceTile: byId('ride-resistance-tile'),
     rideResistanceValue: byId('ride-resistance-value'),
+    rideResistanceAvg: byId('ride-resistance-avg'),
     rideResistanceFeedback: byId('ride-resistance-feedback'),
     rideHrValue: byId('ride-hr-value'),
+    rideHrAvg: byId('ride-hr-avg'),
     rideHrZone: byId('ride-hr-zone'),
     rideHrDot: byId('ride-hr-dot'),
     rideTimeLabel: byId('ride-time-label'),
@@ -664,6 +676,13 @@ function renderRideDashboard(
   const cadence = state.bike?.instantaneousCadence;
   const resistance = state.bike?.resistanceLevel;
   const [resistanceLow, resistanceHigh] = phase ? resistanceBand(phase) : [0, 0];
+
+  const averages = state.averages;
+  setValue(els.rideCadenceAvg, integer(averages?.cadence));
+  setValue(els.rideResistanceAvg, integer(averages?.resistance));
+  setValue(els.rideHrAvg, integer(averages?.heartRate));
+  setValue(els.rideSpeedAvg, oneDecimal(averages?.speedKmh));
+  setValue(els.rideCaloriesAvg, integer(averages?.kcalPerHour));
 
   setRideFeedback(
     els.rideCadenceValue,

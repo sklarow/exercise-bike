@@ -1,10 +1,12 @@
 import './styles.css';
 
 import { mergeBikeState, type BikeState } from '../../src/ftms';
+import { gradeForPhase, gradeFromResistance } from '../../src/grade';
 import { maxHeartRate } from '../../src/hr-zones';
 import { CADENCE_HIIT, type WorkoutProgram } from '../../src/program';
 import { ProgramScorer } from '../../src/program-score';
 import { RollingAverage } from '../../src/rolling-average';
+import { SessionAverages } from '../../src/session-averages';
 import { connectBike, isWebBluetoothSupported, type BikeConnection } from './ble';
 import { startConfetti } from './confetti';
 import { createMockController, type MockController } from './mock';
@@ -63,6 +65,7 @@ let bikeState: BikeState | undefined;
 const TELEMETRY_AVERAGE_MS = 3000;
 const cadenceAverage = new RollingAverage(TELEMETRY_AVERAGE_MS);
 const speedAverage = new RollingAverage(TELEMETRY_AVERAGE_MS);
+const sessionAverages = new SessionAverages();
 let sessionOffsets = { elapsed: 0, distance: 0, energy: 0 };
 let lastRawCounters = { elapsed: 0, distance: 0, energy: 0 };
 let wakeLock: WakeLockSentinel | undefined;
@@ -119,6 +122,25 @@ function setMenuOpen(open: boolean): void {
   else els.menuToggle.focus();
 }
 
+function currentRideGrade(): number {
+  if (view.program) {
+    const phases = view.program.program.phases;
+    const phase =
+      view.program.position?.phase ??
+      (view.program.status === 'finished'
+        ? phases[phases.length - 1]
+        : phases[0]);
+    return phase ? gradeForPhase(phase) : 0;
+  }
+
+  if (view.connection !== 'connected') return 0;
+  return gradeFromResistance(view.bike?.resistanceLevel);
+}
+
+function feedRideGrade(): void {
+  rideScene?.setGrade(currentRideGrade());
+}
+
 function feedRideScene(): void {
   rideScene?.setMotion(
     view.bike?.instantaneousSpeed ?? 0,
@@ -126,11 +148,13 @@ function feedRideScene(): void {
     view.bike?.totalDistance,
   );
   rideScene?.setHeartRate(view.bike?.heartRate, maxHeartRate(loadAge()));
+  feedRideGrade();
 }
 
 function resetRideScene(): void {
   rideScene?.setMotion(0, 0);
   rideScene?.setHeartRate(undefined, maxHeartRate(loadAge()));
+  rideScene?.setGrade(0);
 }
 
 function sessionValue(value: number | undefined, offset: number): number | undefined {
@@ -191,7 +215,24 @@ function noteRawCounters(): void {
 function syncBike(activity?: 'riding' | 'idle'): void {
   noteRawCounters();
   const session = sessionBike();
-  update(activity ? { bike: session, activity } : { bike: session });
+  if (session) {
+    sessionAverages.sample(
+      {
+        cadence: session.instantaneousCadence,
+        resistance: session.resistanceLevel,
+        heartRate: session.heartRate,
+        speedKmh: session.instantaneousSpeed,
+        energyKcal: session.totalEnergy,
+      },
+      performance.now(),
+    );
+  }
+  const averages = sessionAverages.value();
+  update(
+    activity
+      ? { bike: session, averages, activity }
+      : { bike: session, averages },
+  );
   feedRideScene();
   programPlayer.setActive(isActivityActive());
 }
@@ -202,12 +243,14 @@ function resetSessionStats(includeElapsed = false): void {
     distance: bikeState?.totalDistance ?? 0,
     energy: bikeState?.totalEnergy ?? 0,
   };
+  sessionAverages.reset();
   syncBike();
 }
 
 function clearSessionStats(): void {
   sessionOffsets = { elapsed: 0, distance: 0, energy: 0 };
   lastRawCounters = { elapsed: 0, distance: 0, energy: 0 };
+  sessionAverages.reset();
 }
 
 function setMode(mode: ViewMode): void {
@@ -245,6 +288,7 @@ function handleProgramChange(program: ProgramView | null): void {
     lastProgramStatus = null;
     stopCelebration();
     update({ program, programScore: undefined, programFinish: undefined });
+    feedRideGrade();
     return;
   }
 
@@ -286,6 +330,7 @@ function handleProgramChange(program: ProgramView | null): void {
   }
 
   lastProgramStatus = status;
+  feedRideGrade();
 }
 
 async function acquireWakeLock(): Promise<void> {
@@ -303,7 +348,7 @@ async function releaseWakeLock(): Promise<void> {
 }
 
 async function connect(): Promise<void> {
-  update({ connection: 'connecting', error: undefined });
+  update({ connection: 'connecting', error: undefined, averages: undefined });
   clearSessionStats();
   resetTelemetryAverage();
   programPlayer.setActive(false);
@@ -365,7 +410,13 @@ function stopSimulation(): void {
   resetTelemetryAverage();
   programPlayer.setActive(false);
   resetRideScene();
-  update({ simulated: false, connection: 'disconnected', activity: 'unknown', bike: undefined });
+  update({
+    simulated: false,
+    connection: 'disconnected',
+    activity: 'unknown',
+    bike: undefined,
+    averages: undefined,
+  });
 }
 
 els.connectButton.addEventListener('click', () => {

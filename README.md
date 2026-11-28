@@ -146,7 +146,9 @@ The top-left **hamburger menu** is a touch-first app launcher: connection/activi
 
 ### Ride view
 
-The app opens on **Ride** — a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road runs through a static low-poly **cyberpunk terrain** — seeded ridges, valleys, tilted slabs and a neon grid that follows every facet — with sparse wireframe monoliths on the outer slopes. The terrain is generated once for the full loop, so it doesn't pop in or stream while riding. The road is driven by a smoothed speed and gently reconciled to **actual distance travelled**, so 1 Hz telemetry doesn't make the camera pulse, with procedural curves and hills. Displayed cadence and speed use a rolling **3-second average**, and the scene eases acceleration and coasts when braking, so raw RPM jitter doesn't flicker the readout or the road.
+The app opens on **Ride** — a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road runs through a static low-poly **cyberpunk terrain** — seeded ridges, valleys, tilted slabs and a neon grid that follows every facet — with sparse wireframe monoliths on the outer slopes. The terrain is generated once for the full loop, so it doesn't pop in or stream while riding. The road is driven by a smoothed speed and gently reconciled to **actual distance travelled**, so 1 Hz telemetry doesn't make the camera pulse, with procedural curves. Its slope is **resistance-driven**: resistance 40 is flat, every level adds 0.15% grade (0 → −6%, 100 → +9%), and the old fixed sine hills are gone so neutral resistance is level. In programs the grade follows the phase's **planned target resistance**; in free ride it follows the live knob. The grade is visual only and does not change speed, distance, power, or scoring. Displayed cadence and speed use a rolling **3-second average**, and the scene eases acceleration and coasts when braking, so raw RPM jitter doesn't flicker the readout or the road.
+
+A compact **AVG** line sits below **cadence, resistance, heart rate, speed and calories**. The values are time-weighted over the current displayed session; the calories line shows average kcal/h from accumulated energy over the sampled time. Averages reset with the session stats: free-ride reset, program start/stop/finish, or a new connection. Heart-rate time is only counted while a heart-rate reading exists.
 
 The **phase clock sits centered at the top** — `Phase: <name>`, the current **cadence and resistance targets**, and a big, just-the-number countdown. On each new phase after the first, the title slides in, the countdown glows violet, and a neon-purple **Adjust your cadence and resistance** cue appears for the first 10 seconds; the last 10 seconds of a phase blink red. A transparent **Material 3-style deck floats at the bottom** with no panel or outline: the primary row is **cadence, resistance, heart rate, and Program left**; the secondary row is power, speed, distance, and calories at equal size. Both rows sit in a centered band with centered values, so they stay clear of the road edges. Cadence and resistance feedback sits right under each value as a compact chip — green on target, amber and blinking out of range. The heart-rate number takes its five-zone colour. Large icon-only Pause/Stop controls sit at the top right (the Sim pill moves just below them); the pause icon stays a pause icon and blinks red while paused. In free ride, a **Reset** control replaces them; it asks for confirmation, then zeroes the app's elapsed time, distance, and calories and restarts the distance-based road trip. These are display-session counters — the bike's own totals are never written. **Stop asks for confirmation** before discarding progress. Milestone signs appear every 500 m, hung over the center of the road between their two marker poles; larger markers mark 1 km and 10 km, and their labels keep count across track loops.
 
@@ -162,6 +164,7 @@ The phase timeline is tappable: selecting a phase in the modal opens its time ra
 
 - **Start program** switches to the Ride view, resets the displayed distance and calories for the new session, and begins a fixed **30-second Initial Adjustment**, showing the first phase's cadence/resistance targets with the adjust cue. It waits for pedaling if the bike is idle, and holds if activity stops. The adjustment is generic to every program and is not part of the plan or its 10-minute total; the first phase then starts without repeating the 10-second cue. Stopping or finishing the program resets the displayed distance and calories again for the next free ride.
 - **Effort → resistance:** effort 1–10 maps to the bike's 0–100 scale at ×10. Point efforts get a ±5 window (8/10 → 75–85); explicit ranges pass through (warm-up 3–4 → 30–40). The Sprint's cadence is open-ended (100–110+). Resistance is still the manual knob.
+- **Program elevation:** the road grade uses the midpoint of the current phase's planned resistance band, not the rider's actual knob. The same phase therefore has the same slope on every run — warm-up is nearly level, recoveries are flat, intervals climb +6–8.25%, and the cool-down descends.
 - **Phase clock + ride deck:** `Phase: <name>`, the current cadence/resistance targets, and a big, unlabeled phase countdown are centered at the top. Phases after the first glow violet with an Adjust your cadence and resistance cue for 10 seconds; the final 10 seconds of a phase blink red. The bottom deck is transparent (no surface or outline) and has two rows: cadence, resistance, heart rate, and **Program left**; then power, speed, distance, and calories at equal size, all in a centered band. During the initial adjustment, the targets and cadence/resistance feedback already follow the first phase. Feedback under cadence and resistance is **green** on target or **amber and blinking** out of range (↑ Pedal faster / ↓ Ease off, ↑ Knob up / ↓ Knob down); the heart-rate number takes the five-zone colour; there are no goal bars or focus copy in the ride. Large icon-only Pause/Stop controls sit at the top right, with Sim beneath in mock mode. When paused, the pause icon blinks red; pressing it resumes. Stop opens a confirmation that warns the program progress will be lost. Free ride has a Reset control in their place.
 - **Auto-pause with the bike:** the program clock freezes 3 seconds after activity stops (bike idle or disconnected) and resumes automatically when pedaling returns. Manual Pause stays paused until the pause button or Stop. The clock also keeps running while you switch tabs.
 - **Finish:** a large completion screen with a 0–100 **score**, grade, cadence/resistance on-target breakdown, program time, and frozen session distance/calories. Canvas confetti scales with the score (static for reduced motion). Done returns to Programs. No audio in this build; RPM-synced music is a separate future feature.
@@ -238,11 +241,15 @@ src/
   hr-zones.ts    max heart rate (220 - age) and five-zone mapping
   program.ts     workout program data + phase/target helpers
   program-score.ts near-miss cadence/resistance scoring
+  grade.ts       resistance → road grade + camera-relative lift math
+  session-averages.ts time-weighted cadence/resistance/HR/speed/kcal/h
   rolling-average.ts time-windowed telemetry smoothing
   ftms.test.ts   tests built from the Yesoul S3 packet fixtures
   hr-zones.test.ts
   program.test.ts
   program-score.test.ts
+  session-averages.test.ts
+  grade.test.ts
   rolling-average.test.ts
   uuids.ts       UUID name tables
   util.ts        timeout/delay/hex helpers
@@ -253,6 +260,7 @@ web/
     ble.ts       Web Bluetooth connect + notifications
     program-player.ts program clock, initial adjustment, auto-pause
     confetti.ts  score-scaled completion confetti
+    elevation-warp.ts GPU elevation uniform + shader injection
     ground3d.ts  procedural low-poly neon-grid terrain + monoliths
     road3d.ts    Three.js ride scene (curved road, poles, milestones)
     ride-scene.ts shared renderer interface

@@ -1115,6 +1115,51 @@ body.riding .placeholder {
   font-size: 0.55em;
 }
 
+.ride-avg {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  min-height: 16px;
+  margin: 2px 0 0;
+  color: var(--ride-on-variant);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.6);
+}
+
+.ride-avg-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  opacity: 0.65;
+}
+
+.ride-avg-value {
+  color: var(--ride-on-surface);
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.ride-avg-value.placeholder {
+  opacity: 0.6;
+}
+
+.ride-avg-unit {
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.ride-avg-secondary {
+  min-height: 14px;
+  margin-top: 1px;
+  font-size: 11px;
+}
+
 .ride-hr-value {
   transition: color 300ms ease;
 }
@@ -1279,6 +1324,20 @@ body.riding .placeholder {
   .ride-feedback,
   .ride-zone {
     font-size: 11.5px;
+  }
+
+  .ride-avg {
+    gap: 3px;
+    font-size: 11px;
+  }
+
+  .ride-avg-label,
+  .ride-avg-unit {
+    font-size: 9px;
+  }
+
+  .ride-avg-secondary {
+    font-size: 10px;
   }
 
   .ride-secondary {

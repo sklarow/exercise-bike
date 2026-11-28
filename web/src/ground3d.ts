@@ -1,12 +1,23 @@
 import * as THREE from 'three';
 
+import {
+  addRouteZAttribute,
+  bindElevationUniforms,
+  ELEVATION_ROUTE_ATTRIBUTE,
+  elevationBeginVertexSnippet,
+  elevationShaderPrelude,
+  installInstancedElevationWarp,
+  type ElevationWarp,
+} from './elevation-warp';
+
 /**
  * Procedural cyberpunk ground for the ride scene.
  *
- * The terrain is a static low-poly shoulder mesh that follows the road's
- * curves and hills for the whole loop. A grid is drawn in the terrain shader
- * (so it wraps over every facet), and sparse wireframe monoliths sit on the
- * outer slopes. Everything is unlit and fogged, matching the neon road.
+ * The terrain is a static low-poly shoulder mesh built along the road for the
+ * whole loop. Its vertical position is driven at render time by the shared
+ * resistance elevation warp. A grid is drawn in the terrain shader (so it
+ * wraps over every facet), and sparse wireframe monoliths sit on the outer
+ * slopes. Everything is unlit and fogged, matching the neon road.
  */
 
 export interface GroundPath {
@@ -14,7 +25,6 @@ export interface GroundPath {
   trackLength: number;
   endZ: number;
   pathX(z: number): number;
-  pathY(z: number): number;
   lateral(z: number): { x: number; z: number };
 }
 
@@ -22,6 +32,7 @@ interface GroundVertex {
   x: number;
   y: number;
   z: number;
+  routeZ: number;
   u: number;
   v: number;
   offset: number;
@@ -122,13 +133,10 @@ function terrainHeight(
   distance: number,
   side: number,
 ): number {
-  return (
-    path.pathY(z) +
-    terrainOffset(z, distance, side, path.halfWidth, path.trackLength)
-  );
+  return terrainOffset(z, distance, side, path.halfWidth, path.trackLength);
 }
 
-function makeTerrain(path: GroundPath): THREE.Mesh {
+function makeTerrain(path: GroundPath, warp: ElevationWarp): THREE.Mesh {
   const rowCount = Math.ceil(path.endZ / ALONG_STEP) + 1;
   const rowsBySide: GroundVertex[][][] = [];
 
@@ -136,7 +144,6 @@ function makeTerrain(path: GroundPath): THREE.Mesh {
     const rows: GroundVertex[][] = [];
     for (let row = 0; row < rowCount; row += 1) {
       const z = Math.min(path.endZ, row * ALONG_STEP);
-      const baseY = path.pathY(z);
       const centerX = path.pathX(z);
       const normal = path.lateral(z);
       const columns: GroundVertex[] = LATERAL_OFFSETS.map((offset) => {
@@ -150,8 +157,9 @@ function makeTerrain(path: GroundPath): THREE.Mesh {
         );
         return {
           x: centerX + normal.x * distance * side,
-          y: baseY + heightOffset,
+          y: heightOffset,
           z: z + normal.z * distance * side,
+          routeZ: z,
           u: z / GRID_SPACING,
           v: (distance * side) / GRID_SPACING,
           offset: heightOffset,
@@ -165,6 +173,7 @@ function makeTerrain(path: GroundPath): THREE.Mesh {
   const positions: number[] = [];
   const colors: number[] = [];
   const gridUvs: number[] = [];
+  const routeZs: number[] = [];
   const random = mulberry32(0x51ee7a11);
   const color = new THREE.Color();
 
@@ -175,6 +184,7 @@ function makeTerrain(path: GroundPath): THREE.Mesh {
   ): void => {
     positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
     gridUvs.push(a.u, a.v, b.u, b.v, c.u, c.v);
+    routeZs.push(a.routeZ, b.routeZ, c.routeZ);
 
     const abx = b.x - a.x;
     const aby = b.y - a.y;
@@ -223,6 +233,10 @@ function makeTerrain(path: GroundPath): THREE.Mesh {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute(
+    ELEVATION_ROUTE_ATTRIBUTE,
+    new THREE.Float32BufferAttribute(routeZs, 1),
+  );
   geometry.setAttribute('gridUv', new THREE.Float32BufferAttribute(gridUvs, 2));
   geometry.computeBoundingSphere();
 
@@ -239,13 +253,16 @@ function makeTerrain(path: GroundPath): THREE.Mesh {
     const majorColor = new THREE.Color(0x7c53c9);
     shader.uniforms.groundFineColor = { value: fineColor };
     shader.uniforms.groundMajorColor = { value: majorColor };
+    bindElevationUniforms(shader, warp);
 
-    shader.vertexShader = `attribute vec2 gridUv;
+    shader.vertexShader = `${elevationShaderPrelude()}
+attribute vec2 gridUv;
 varying vec2 vGroundGridUv;
 varying float vGroundDistance;
 ${shader.vertexShader}`.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
+${elevationBeginVertexSnippet()}
 vGroundGridUv = gridUv;
 vec4 groundViewPosition = modelViewMatrix * vec4(transformed, 1.0);
 vGroundDistance = -groundViewPosition.z;`,
@@ -267,18 +284,20 @@ gl_FragColor.rgb += (groundFineColor * fineLine * 0.28 + groundMajorColor * majo
 #include <tonemapping_fragment>`,
     );
   };
-  material.customProgramCacheKey = () => 'ground-grid-v1';
+  material.customProgramCacheKey = () => 'ground-grid-elevation-v1';
 
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   return mesh;
 }
 
-function makeObjects(path: GroundPath): THREE.Group {
+function makeObjects(path: GroundPath, warp: ElevationWarp): THREE.Group {
   const group = new THREE.Group();
   const random = mulberry32(0x7a11ce55);
   const pyramidMatrices: THREE.Matrix4[] = [];
   const obeliskMatrices: THREE.Matrix4[] = [];
+  const pyramidRouteZ: number[] = [];
+  const obeliskRouteZ: number[] = [];
   const matrix = new THREE.Matrix4();
   const position = new THREE.Vector3();
   const quaternion = new THREE.Quaternion();
@@ -310,13 +329,17 @@ function makeObjects(path: GroundPath): THREE.Group {
 
     if (index % 2 === 0) {
       pyramidMatrices.push(matrix.clone());
+      pyramidRouteZ.push(z);
     } else {
       obeliskMatrices.push(matrix.clone());
+      obeliskRouteZ.push(z);
     }
   }
 
   const pyramidGeometry = new THREE.ConeGeometry(1, 1, 4, 1, false);
   const obeliskGeometry = new THREE.BoxGeometry(1, 1, 1);
+  addRouteZAttribute(pyramidGeometry, pyramidRouteZ, true);
+  addRouteZAttribute(obeliskGeometry, obeliskRouteZ, true);
   const pyramidMaterial = new THREE.MeshBasicMaterial({
     color: 0x39b4d0,
     wireframe: true,
@@ -335,6 +358,8 @@ function makeObjects(path: GroundPath): THREE.Group {
     fog: true,
     toneMapped: false,
   });
+  installInstancedElevationWarp(pyramidMaterial, warp);
+  installInstancedElevationWarp(obeliskMaterial, warp);
 
   const pyramids = new THREE.InstancedMesh(
     pyramidGeometry,
@@ -357,8 +382,11 @@ function makeObjects(path: GroundPath): THREE.Group {
   return group;
 }
 
-export function createGround3D(path: GroundPath): THREE.Group {
+export function createGround3D(
+  path: GroundPath,
+  warp: ElevationWarp,
+): THREE.Group {
   const group = new THREE.Group();
-  group.add(makeTerrain(path), makeObjects(path));
+  group.add(makeTerrain(path, warp), makeObjects(path, warp));
   return group;
 }
