@@ -38,12 +38,19 @@ const EXTENSION = 260;
  *  changing the distance mapping. 19 m ≈ passing cues 30% more often than 25 m. */
 const POLE_INTERVAL = 19;
 const MILESTONE_INTERVAL = 500;
+/** Hide far milestone boards so they do not appear as dark horizon specks. */
+const MILESTONE_FADE_NEAR = 90;
+const MILESTONE_FADE_FAR = 260;
 const SPEED_ACCEL_TAU = 0.3;
 const SPEED_BRAKE_TAU = 0.6;
 const CADENCE_ACCEL_TAU = 0.35;
 const CADENCE_BRAKE_TAU = 0.7;
 const DISTANCE_CATCHUP_TAU = 1.5;
 const GRADE_TAU = 1.2;
+/** Arcade exaggeration of the physical resistance grade. */
+const GRADE_VISUAL_SCALE = 2.5;
+/** The camera follows only part of the slope so hills read as hills. */
+const CAMERA_GRADE_FOLLOW = 0.55;
 /** Rainbow cycles per pedal revolution when no heart-rate strap is present. */
 const RAINBOW_CYCLES_PER_REV = 0.14;
 
@@ -63,6 +70,11 @@ function lateral(z: number): { x: number; z: number } {
   const dx = pathTangentX(z);
   const length = Math.hypot(1, dx) || 1;
   return { x: 1 / length, z: -dx / length };
+}
+
+function smoothstep(edge0: number, edge1: number, value: number): number {
+  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
 }
 
 function formatMilestone(meters: number): string {
@@ -247,8 +259,8 @@ function buildMilestones(warp: ElevationWarp): {
     const material = new THREE.SpriteMaterial({
       map: makeSignTexture(formatMilestone(z), signColor, rank === 3),
       transparent: true,
+      opacity: 0,
       depthWrite: false,
-      depthTest: false,
       toneMapped: false,
     });
     const sprite = new THREE.Sprite(material);
@@ -257,6 +269,7 @@ function buildMilestones(warp: ElevationWarp): {
     // Hang the sign over the road centre so it reads between the two marker
     // poles instead of floating off the left shoulder.
     sprite.position.set(x, 7, z);
+    sprite.visible = false;
     sprite.renderOrder = 10;
     signs.push({ sprite, material, baseZ: z, color: signColor, big: rank === 3 });
   }
@@ -609,14 +622,18 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
     elevationWarp.cameraZ.value = z;
     camera.position.set(pathX(z), CAMERA_HEIGHT, z);
     const ahead = z + LOOK_AHEAD;
-    camera.lookAt(
-      pathX(ahead),
-      elevationLiftAt(ahead, z, displayGrade, TRACK_LENGTH) + 0.6,
-      ahead,
-    );
+    const lookLift =
+      elevationLiftAt(ahead, z, displayGrade, TRACK_LENGTH) *
+      CAMERA_GRADE_FOLLOW;
+    camera.lookAt(pathX(ahead), lookLift + 0.6, ahead);
     for (const sign of milestones.signs) {
       sign.sprite.position.y =
         7 + elevationLiftAt(sign.baseZ, z, displayGrade, TRACK_LENGTH);
+      const distance = camera.position.distanceTo(sign.sprite.position);
+      const fade =
+        1 - smoothstep(MILESTONE_FADE_NEAR, MILESTONE_FADE_FAR, distance);
+      sign.material.opacity = fade;
+      sign.sprite.visible = fade > 0.015;
     }
     backdrop.position.copy(camera.position);
     streaks.update(dt, z, displaySpeed, displayGrade);
@@ -669,9 +686,10 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
       }
     },
     setGrade(grade) {
-      targetGrade = Number.isFinite(grade)
+      const physical = Number.isFinite(grade)
         ? Math.min(GRADE_MAX, Math.max(GRADE_MIN, grade))
         : 0;
+      targetGrade = physical * GRADE_VISUAL_SCALE;
     },
     start() {
       if (running) return;
