@@ -140,9 +140,9 @@ npm run web:build    # static output in web/dist
 npm run web:preview  # serve the production build locally
 ```
 
-What it shows: **Power** as the hero figure, then Cadence, Speed, Resistance (with a meter), Elapsed, Distance, and Calories. A status dot on the top-right menu button reflects the connection, and the activity chip flips to **Idle** when the bike auto-pauses, so frozen totals aren't mistaken for a bug. It reconnects without the device chooser after the first grant, and keeps the screen awake while connected.
+What it shows: **Power** as the hero figure, then Cadence, Speed, Resistance (with a meter), Elapsed, Distance, and Calories. A status dot on the top-left menu button reflects the connection, and the activity chip flips to **Idle** when the bike auto-pauses, so frozen totals aren't mistaken for a bug. It reconnects without the device chooser after the first grant, and keeps the screen awake while connected.
 
-The top-right **hamburger menu** holds the title, connection/activity status, battery, **Metrics / Programs / Ride** navigation, theme, and Connect. That keeps the top of the page for telemetry and program guidance instead of permanent chrome: only the menu button (and the Sim pill in mock mode) floats there.
+The top-left **hamburger menu** holds the title, connection/activity status, battery, **Metrics / Programs / Ride** navigation, theme, and Connect. That keeps the top of the page for telemetry and program guidance instead of permanent chrome: only the menu button (and the Sim pill in mock mode) floats there.
 
 ### Ride view
 
@@ -172,7 +172,7 @@ The metrics view has an age setting. Max heart rate uses **MHR = 220 − age**, 
 
 ### Simulation mode
 
-Append `?mock=1` to the URL to open a simulation panel (reopened from the **Sim** pill at top-left) with sliders for cadence, power, resistance, and heart rate, plus idle and auto-vary modes. It feeds the same state as live BLE data, so every view — including the road — can be exercised without a workout, and it shows the current heart-rate zone. The menu shows the **Simulated** connection chip; **Connect** there stops the simulation and connects the real bike.
+Append `?mock=1` to the URL to open a simulation panel (reopened from the **Sim** pill at top-right) with sliders for cadence, power, resistance, and heart rate, plus idle and auto-vary modes. It feeds the same state as live BLE data, so every view — including the road — can be exercised without a workout, and it shows the current heart-rate zone. The menu shows the **Simulated** connection chip; **Connect** there stops the simulation and connects the real bike.
 
 Requirements and notes:
 
