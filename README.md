@@ -146,7 +146,7 @@ The top-left **hamburger menu** is a touch-first app launcher: connection/activi
 
 ### Ride view
 
-Choose **Ride** from the hamburger menu for a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road advances by **actual distance travelled** — so its movement always agrees with the Distance readout — with procedural curves and hills.
+Choose **Ride** from the hamburger menu for a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road is driven by a smoothed speed and gently reconciled to **actual distance travelled**, so 1 Hz telemetry doesn't make the camera pulse, with procedural curves and hills. Displayed cadence and speed use a rolling **3-second average**, and the scene eases acceleration and coasts when braking, so raw RPM jitter doesn't flicker the readout or the road.
 
 The **phase clock sits centered at the top** — `Phase: <name>`, the current **cadence and resistance targets**, and a big, just-the-number countdown. On each new phase after the first, the title slides in, the countdown glows violet, and a neon-purple **Adjust your cadence and resistance** cue appears for the first 10 seconds; the last 10 seconds of a phase blink red. A transparent **Material 3-style deck floats at the bottom** with no panel or outline: the primary row is **cadence, resistance, heart rate, and Program left**; the secondary row is power, speed, distance, and calories at equal size. Both rows sit in a centered band with centered values, so they stay clear of the road edges. Cadence and resistance feedback sits right under each value as a compact chip — green on target, amber and blinking out of range. The heart-rate number takes its five-zone colour. Large icon-only Pause/Stop controls sit at the top right (the Sim pill moves just below them); the pause icon stays a pause icon and blinks red while paused. In free ride, a **Reset** control replaces them; it asks for confirmation, then zeroes the app's elapsed time, distance, and calories and restarts the distance-based road trip. These are display-session counters — the bike's own totals are never written. **Stop asks for confirmation** before discarding progress. Milestone signs appear every 500 m, hung over the center of the road between their two marker poles; larger markers mark 1 km and 10 km, and their labels keep count across track loops.
 
@@ -238,10 +238,12 @@ src/
   hr-zones.ts    max heart rate (220 - age) and five-zone mapping
   program.ts     workout program data + phase/target helpers
   program-score.ts near-miss cadence/resistance scoring
+  rolling-average.ts time-windowed telemetry smoothing
   ftms.test.ts   tests built from the Yesoul S3 packet fixtures
   hr-zones.test.ts
   program.test.ts
   program-score.test.ts
+  rolling-average.test.ts
   uuids.ts       UUID name tables
   util.ts        timeout/delay/hex helpers
 web/

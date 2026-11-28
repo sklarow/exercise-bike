@@ -24,7 +24,11 @@ const EXTENSION = 260;
  *  changing the distance mapping. 19 m ≈ passing cues 30% more often than 25 m. */
 const POLE_INTERVAL = 19;
 const MILESTONE_INTERVAL = 500;
-const SMOOTHING_TAU = 0.4;
+const SPEED_ACCEL_TAU = 0.3;
+const SPEED_BRAKE_TAU = 0.6;
+const CADENCE_ACCEL_TAU = 0.35;
+const CADENCE_BRAKE_TAU = 0.7;
+const DISTANCE_CATCHUP_TAU = 1.5;
 /** Rainbow cycles per pedal revolution when no heart-rate strap is present. */
 const RAINBOW_CYCLES_PER_REV = 0.14;
 
@@ -469,15 +473,27 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   function update(dt: number): void {
     const motionScale = reduced ? 0.15 : 1;
 
-    displaySpeed += (targetSpeed - displaySpeed) * (1 - Math.exp(-dt / SMOOTHING_TAU));
-    displayCadence += (targetCadence - displayCadence) * (1 - Math.exp(-dt / SMOOTHING_TAU));
+    // Ease into speed changes and coast more gently when slowing down.
+    const speedTau = targetSpeed > displaySpeed ? SPEED_ACCEL_TAU : SPEED_BRAKE_TAU;
+    displaySpeed += (targetSpeed - displaySpeed) * (1 - Math.exp(-dt / speedTau));
+    const cadenceTau =
+      targetCadence > displayCadence ? CADENCE_ACCEL_TAU : CADENCE_BRAKE_TAU;
+    displayCadence +=
+      (targetCadence - displayCadence) * (1 - Math.exp(-dt / cadenceTau));
 
+    // Advance the road from the smoothed speed so 1 Hz distance packets do not
+    // make the camera pulse. Measured distance corrects drift once moving, and
+    // large jumps (session reset / first packet) snap.
+    const motionStep = (Math.max(0, displaySpeed) / 3.6) * motionScale * dt;
     if (hasDistance) {
+      displayDistance += motionStep;
       const difference = targetDistance - displayDistance;
       if (Math.abs(difference) > 30) displayDistance = targetDistance;
-      else displayDistance += difference * (1 - Math.exp(-dt / 0.3));
+      else if (difference > 0 && displaySpeed > 0.5) {
+        displayDistance += difference * (1 - Math.exp(-dt / DISTANCE_CATCHUP_TAU));
+      }
     } else {
-      displayDistance += (Math.max(0, displaySpeed) / 3.6) * motionScale * dt;
+      displayDistance += motionStep;
     }
 
     const intensity = hasHeartRate ? heartRateIntensity(heartRate, maxHr) : 0;

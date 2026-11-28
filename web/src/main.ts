@@ -4,6 +4,7 @@ import { mergeBikeState, type BikeState } from '../../src/ftms';
 import { maxHeartRate } from '../../src/hr-zones';
 import { CADENCE_HIIT, type WorkoutProgram } from '../../src/program';
 import { ProgramScorer } from '../../src/program-score';
+import { RollingAverage } from '../../src/rolling-average';
 import { connectBike, isWebBluetoothSupported, type BikeConnection } from './ble';
 import { startConfetti } from './confetti';
 import { createMockController, type MockController } from './mock';
@@ -59,6 +60,9 @@ const programSpeed = Number.isFinite(rawProgramSpeed) && rawProgramSpeed > 0 ? r
 
 let connection: BikeConnection | undefined;
 let bikeState: BikeState | undefined;
+const TELEMETRY_AVERAGE_MS = 3000;
+const cadenceAverage = new RollingAverage(TELEMETRY_AVERAGE_MS);
+const speedAverage = new RollingAverage(TELEMETRY_AVERAGE_MS);
 let sessionOffsets = { elapsed: 0, distance: 0, energy: 0 };
 let lastRawCounters = { elapsed: 0, distance: 0, energy: 0 };
 let wakeLock: WakeLockSentinel | undefined;
@@ -137,12 +141,34 @@ function sessionValue(value: number | undefined, offset: number): number | undef
 /** Keep the app's elapsed/distance/calories relative to a reset point. */
 function sessionBike(): BikeState | undefined {
   if (!bikeState) return undefined;
+  const smoothedCadence = cadenceAverage.value();
+  const smoothedSpeed = speedAverage.value();
   return {
     ...bikeState,
+    instantaneousCadence:
+      smoothedCadence === undefined
+        ? bikeState.instantaneousCadence
+        : Math.round(smoothedCadence),
+    instantaneousSpeed:
+      smoothedSpeed === undefined ? bikeState.instantaneousSpeed : smoothedSpeed,
     elapsedTime: sessionValue(bikeState.elapsedTime, sessionOffsets.elapsed),
     totalDistance: sessionValue(bikeState.totalDistance, sessionOffsets.distance),
     totalEnergy: sessionValue(bikeState.totalEnergy, sessionOffsets.energy),
   };
+}
+
+function sampleTelemetryAverage(): void {
+  if (bikeState?.instantaneousCadence !== undefined) {
+    cadenceAverage.push(bikeState.instantaneousCadence, performance.now());
+  }
+  if (bikeState?.instantaneousSpeed !== undefined) {
+    speedAverage.push(bikeState.instantaneousSpeed, performance.now());
+  }
+}
+
+function resetTelemetryAverage(): void {
+  cadenceAverage.reset();
+  speedAverage.reset();
 }
 
 function noteRawCounters(): void {
@@ -279,6 +305,7 @@ async function releaseWakeLock(): Promise<void> {
 async function connect(): Promise<void> {
   update({ connection: 'connecting', error: undefined });
   clearSessionStats();
+  resetTelemetryAverage();
   programPlayer.setActive(false);
 
   try {
@@ -286,6 +313,7 @@ async function connect(): Promise<void> {
       {
         onData: (data) => {
           bikeState = mergeBikeState(bikeState, data);
+          sampleTelemetryAverage();
           syncBike();
         },
         onTrainingStatus: (status) => {
@@ -297,6 +325,7 @@ async function connect(): Promise<void> {
           if (!connection) return;
           connection = undefined;
           programPlayer.setActive(false);
+          resetTelemetryAverage();
           resetRideScene();
           void releaseWakeLock();
           update({ connection: 'disconnected', activity: 'unknown' });
@@ -321,6 +350,7 @@ function disconnect(): void {
   connection = undefined;
   current?.close();
   programPlayer.setActive(false);
+  resetTelemetryAverage();
   resetRideScene();
   void releaseWakeLock();
   update({ connection: 'disconnected', activity: 'unknown' });
@@ -332,6 +362,7 @@ function stopSimulation(): void {
   mock?.stop();
   bikeState = undefined;
   clearSessionStats();
+  resetTelemetryAverage();
   programPlayer.setActive(false);
   resetRideScene();
   update({ simulated: false, connection: 'disconnected', activity: 'unknown', bike: undefined });
@@ -580,6 +611,7 @@ if (mockEnabled) {
     // FTMS packets omit fields they don't carry; the mock's heart-rate toggle
     // must clear the last value rather than leave a stale reading.
     if (sample.data.heartRate === undefined) delete bikeState.heartRate;
+    sampleTelemetryAverage();
     syncBike(sample.activity);
   });
   simulating = true;
