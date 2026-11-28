@@ -144,19 +144,15 @@ What it shows: **Power** as the hero figure, then Cadence, Speed, Resistance (wi
 
 ### Ride view
 
-The **Ride** toggle switches to a full-screen neon road in the spirit of Top Gear (SNES). The road advances by **actual distance travelled** — so its movement always agrees with the Distance readout — bends through procedurally generated left/right sections, and rolls over gentle hills. Neon poles line both edges and their glow pulses with cadence. A minimal HUD overlays power, cadence, speed, distance, and elapsed. Milestone signs appear every 500 m, with larger markers at 1 km and 10 km intervals; the numbers are absolute, so they keep counting across track loops.
+The **Ride** toggle switches to a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road advances by **actual distance travelled** — so its movement always agrees with the Distance readout — with procedural curves and hills. A minimal HUD overlays power, cadence, speed, distance, and elapsed. Milestone signs appear every 500 m, with larger markers at 1 km and 10 km; their labels are absolute and keep counting across track loops.
 
-The distance mapping is `UNITS_PER_METER` in `web/src/tunnel.ts`; pole spacing and milestone rank are tuned there too.
+The neon palette follows the five heart-rate zones (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and the glow beats at the current heart rate, with stronger modulation at higher intensity. Without heart rate the scene falls back to the default cyan/magenta and a gentle pulse. The mock panel drives this today; the Polar H9 will feed the same value.
 
-Roadmap: when the Polar H9 arrives, the road will adopt a five-zone heart-rate palette (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and beat faster as heart rate rises.
-
-### 3D prototype
-
-Add `?renderer=3d` to load an experimental Three.js version of the ride scene: real perspective camera, gradient sky, emissive road edges with bloom, instanced poles, and milestone signs. It is lazy-loaded (about 141 KB gzip) and only fetched when the flag is present; the Canvas road remains the default. Both scenes share the same motion and distance contract, so they can be compared directly on the tablet before choosing one.
+The scene is a lazy-loaded Three.js chunk so the metrics view stays light.
 
 ### Heart-rate profile
 
-The metrics view has an age setting. Max heart rate uses **MHR = 220 − age**, stored locally, and the five zones use the standard 50/60/70/80/90% bands. The age drives the zone readout in the simulation panel today and will drive the ride palette once the Polar H9 is connected.
+The metrics view has an age setting. Max heart rate uses **MHR = 220 − age**, stored locally, and the five zones use the standard 50/60/70/80/90% bands. The age drives the zone readout and the ride palette.
 
 ### Simulation mode
 
@@ -215,8 +211,8 @@ web/
   src/
     main.ts      dashboard bootstrap and state
     ble.ts       Web Bluetooth connect + notifications
-    tunnel.ts    neon pseudo-3D road renderer (default)
-    road3d.ts    experimental Three.js scene (?renderer=3d)
+    road3d.ts    Three.js ride scene (curved road, poles, milestones)
+    ride-scene.ts shared renderer interface
     mock.ts      ?mock=1 simulation panel
     profile.ts   persisted age setting
     ui.ts        tile rendering and theme

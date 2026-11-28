@@ -395,7 +395,7 @@ body {
 
 /* Ride view ------------------------------------------------------------- */
 
-.tunnel {
+.ride-canvas {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -408,7 +408,7 @@ body.riding {
   background: #05070f;
 }
 
-body.riding .tunnel {
+body.riding .ride-canvas {
   display: block;
 }
 

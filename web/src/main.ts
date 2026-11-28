@@ -5,7 +5,7 @@ import { maxHeartRate } from '../../src/hr-zones';
 import { connectBike, isWebBluetoothSupported, type BikeConnection } from './ble';
 import { createMockController, type MockController } from './mock';
 import { loadAge } from './profile';
-import { createTunnel, type TunnelHandle } from './tunnel';
+import type { RideSceneHandle } from './ride-scene';
 import {
   getElements,
   hasSavedDevice,
@@ -36,11 +36,8 @@ function webglAvailable(): boolean {
   }
 }
 
-const use3d =
-  new URLSearchParams(window.location.search).get('renderer') === '3d' && webglAvailable();
-
-const tunnelCanvas = document.getElementById('tunnel');
-let tunnel: TunnelHandle | undefined;
+const rideCanvas = document.getElementById('ride-canvas');
+let rideScene: RideSceneHandle | undefined;
 
 const supported = isWebBluetoothSupported();
 const params = new URLSearchParams(window.location.search);
@@ -73,28 +70,28 @@ function update(patch: Partial<ViewState>): void {
   refresh();
 }
 
-function feedTunnel(): void {
-  tunnel?.setMotion(
+function feedRideScene(): void {
+  rideScene?.setMotion(
     bikeState?.instantaneousSpeed ?? 0,
     bikeState?.instantaneousCadence ?? 0,
     bikeState?.totalDistance,
   );
-  tunnel?.setHeartRate(bikeState?.heartRate, maxHeartRate(loadAge()));
+  rideScene?.setHeartRate(bikeState?.heartRate, maxHeartRate(loadAge()));
 }
 
-function resetTunnel(): void {
-  tunnel?.setMotion(0, 0);
-  tunnel?.setHeartRate(undefined, maxHeartRate(loadAge()));
+function resetRideScene(): void {
+  rideScene?.setMotion(0, 0);
+  rideScene?.setHeartRate(undefined, maxHeartRate(loadAge()));
 }
 
 function setMode(mode: ViewMode): void {
   if (view.mode === mode) return;
   update({ mode });
   if (mode === 'ride') {
-    feedTunnel();
-    tunnel?.start();
+    feedRideScene();
+    rideScene?.start();
   } else {
-    tunnel?.stop();
+    rideScene?.stop();
   }
 }
 
@@ -121,7 +118,7 @@ async function connect(): Promise<void> {
         onData: (data) => {
           bikeState = mergeBikeState(bikeState, data);
           update({ bike: bikeState });
-          feedTunnel();
+          feedRideScene();
         },
         onTrainingStatus: (status) => {
           update({ activity: status.code === 0x01 ? 'idle' : 'riding' });
@@ -130,7 +127,7 @@ async function connect(): Promise<void> {
         onDisconnect: () => {
           if (!connection) return;
           connection = undefined;
-          resetTunnel();
+          resetRideScene();
           void releaseWakeLock();
           update({ connection: 'disconnected', activity: 'unknown' });
         },
@@ -151,7 +148,7 @@ function disconnect(): void {
   const current = connection;
   connection = undefined;
   current?.close();
-  resetTunnel();
+  resetRideScene();
   void releaseWakeLock();
   update({ connection: 'disconnected', activity: 'unknown' });
 }
@@ -161,7 +158,7 @@ function stopSimulation(): void {
   simulating = false;
   mock?.stop();
   bikeState = undefined;
-  resetTunnel();
+  resetRideScene();
   update({ simulated: false, connection: 'disconnected', activity: 'unknown', bike: undefined });
 }
 
@@ -186,10 +183,10 @@ els.themeToggle.addEventListener('click', () => {
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
-    tunnel?.stop();
+    rideScene?.stop();
     return;
   }
-  if (view.mode === 'ride') tunnel?.start();
+  if (view.mode === 'ride') rideScene?.start();
   if (view.connection === 'connected' && !wakeLock) void acquireWakeLock();
 });
 
@@ -200,27 +197,26 @@ if (mockEnabled) {
     if (!simulating) return;
     bikeState = mergeBikeState(bikeState, sample.data);
     update({ bike: bikeState, activity: sample.activity });
-    feedTunnel();
+    feedRideScene();
   });
   simulating = true;
   update({ simulated: true, connection: 'connected', activity: 'riding' });
 }
 
-async function setupTunnel(): Promise<void> {
-  if (!(tunnelCanvas instanceof HTMLCanvasElement)) return;
-
-  if (use3d) {
-    const { createRoad3D } = await import('./road3d');
-    tunnel = createRoad3D(tunnelCanvas);
-    document.body.dataset.renderer = '3d';
-    console.info('Ride scene: Three.js prototype (?renderer=3d)');
-  } else {
-    tunnel = createTunnel(tunnelCanvas);
-    document.body.dataset.renderer = 'canvas';
+async function setupRideScene(): Promise<void> {
+  if (!(rideCanvas instanceof HTMLCanvasElement)) return;
+  if (!webglAvailable()) {
+    console.warn('WebGL is not available; the ride scene cannot render.');
+    return;
   }
 
-  feedTunnel();
-  if (view.mode === 'ride') tunnel.start();
+  const { createRoad3D } = await import('./road3d');
+  rideScene = createRoad3D(rideCanvas);
+  document.body.dataset.renderer = '3d';
+  console.info('Ride scene: Three.js');
+
+  feedRideScene();
+  if (view.mode === 'ride') rideScene.start();
 }
 
-void setupTunnel();
+void setupRideScene();

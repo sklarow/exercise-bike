@@ -1,9 +1,9 @@
 /**
- * Three.js prototype of the ride road, enabled with ?renderer=3d.
+ * Three.js ride scene: a neon road with curves, hills, roadside poles,
+ * distance milestones, and heart-rate zone colouring.
  *
- * Same motion contract as the Canvas renderer: distance drives the camera
- * position, speed/cadence are smoothed. The Canvas version stays the default
- * until the 3D scene is proven on the tablet.
+ * Distance drives the camera position; speed/cadence are smoothed so the
+ * 1 Hz bike packets don't make the motion jumpy.
  */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -11,7 +11,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
 import { heartRateIntensity, heartRateZoneColor } from '../../src/hr-zones';
-import type { TunnelHandle } from './tunnel';
+import type { RideSceneHandle } from './ride-scene';
 
 const TRACK_LENGTH = 30000; // metres per loop
 const ROAD_HALF_WIDTH = 4;
@@ -157,8 +157,16 @@ function makeSignTexture(label: string, color: string, big: boolean): THREE.Canv
   return texture;
 }
 
-function buildMilestones(): { signs: THREE.Object3D[]; poles: THREE.InstancedMesh } {
-  const signs: THREE.Object3D[] = [];
+interface MilestoneSign {
+  sprite: THREE.Sprite;
+  material: THREE.SpriteMaterial;
+  baseZ: number;
+  color: string;
+  big: boolean;
+}
+
+function buildMilestones(): { signs: MilestoneSign[]; poles: THREE.InstancedMesh } {
+  const signs: MilestoneSign[] = [];
   const geometry = new THREE.CylinderGeometry(0.1, 0.1, 4.6, 6);
   const material = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   const count = Math.floor(TRACK_LENGTH / MILESTONE_INTERVAL) * 2 + 2;
@@ -184,16 +192,14 @@ function buildMilestones(): { signs: THREE.Object3D[]; poles: THREE.InstancedMes
       index += 1;
     }
 
-    const texture = makeSignTexture(formatMilestone(z), signColor, rank === 3);
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: texture,
-        transparent: true,
-        depthWrite: false,
-        depthTest: false,
-        toneMapped: false,
-      }),
-    );
+    const material = new THREE.SpriteMaterial({
+      map: makeSignTexture(formatMilestone(z), signColor, rank === 3),
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    });
+    const sprite = new THREE.Sprite(material);
     const scale = rank === 3 ? 11 : rank === 2 ? 9 : 7;
     sprite.scale.set(scale, scale * 0.375, 1);
     sprite.position.set(
@@ -202,7 +208,7 @@ function buildMilestones(): { signs: THREE.Object3D[]; poles: THREE.InstancedMes
       z + normal.z * (ROAD_HALF_WIDTH + 4.5),
     );
     sprite.renderOrder = 10;
-    signs.push(sprite);
+    signs.push({ sprite, material, baseZ: z, color: signColor, big: rank === 3 });
   }
 
   poles.count = index;
@@ -230,7 +236,7 @@ function buildStars(): THREE.Points {
   return new THREE.Points(geometry, material);
 }
 
-export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
+export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -267,7 +273,7 @@ export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
 
   const milestones = buildMilestones();
   scene.add(milestones.poles);
-  for (const sign of milestones.signs) scene.add(sign);
+  for (const sign of milestones.signs) scene.add(sign.sprite);
 
   const skyMaterial = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -323,6 +329,18 @@ export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
   let maxHr = 0;
   let hasHeartRate = false;
   let heartPhase = 0;
+  let milestoneLoop = 0;
+
+  function updateMilestoneLabels(loop: number): void {
+    if (loop === milestoneLoop) return;
+    milestoneLoop = loop;
+    for (const sign of milestones.signs) {
+      const label = formatMilestone(loop * TRACK_LENGTH + sign.baseZ);
+      sign.material.map?.dispose();
+      sign.material.map = makeSignTexture(label, sign.color, sign.big);
+      sign.material.needsUpdate = true;
+    }
+  }
 
   let running = false;
   let raf = 0;
@@ -375,6 +393,8 @@ export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
     const beat = 0.5 + 0.5 * Math.cos(heartPhase * Math.PI * 2);
     const amount = hasHeartRate ? 0.06 + 0.14 * intensity : 0.03;
     bloom.strength = 0.7 * (1 - amount + amount * beat);
+
+    updateMilestoneLabels(Math.floor(displayDistance / TRACK_LENGTH));
 
     const z = displayDistance % TRACK_LENGTH;
     const x = pathX(z);
