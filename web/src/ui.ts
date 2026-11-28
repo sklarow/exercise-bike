@@ -32,6 +32,8 @@ export interface Elements {
   ridePower: HTMLElement;
   rideCadence: HTMLElement;
   rideSpeed: HTMLElement;
+  rideDistance: HTMLElement;
+  rideDistanceUnit: HTMLElement;
   rideElapsed: HTMLElement;
   ageInput: HTMLInputElement;
   maxHr: HTMLElement;
@@ -70,6 +72,8 @@ export function getElements(): Elements {
     ridePower: byId('ride-power'),
     rideCadence: byId('ride-cadence'),
     rideSpeed: byId('ride-speed'),
+    rideDistance: byId('ride-distance'),
+    rideDistanceUnit: byId('ride-distance-unit'),
     rideElapsed: byId('ride-elapsed'),
     ageInput: byId<HTMLInputElement>('age-input'),
     maxHr: byId('max-hr'),
@@ -93,6 +97,12 @@ function integer(value: number | undefined): string {
 
 function oneDecimal(value: number | undefined): string {
   return value === undefined ? '—' : value.toFixed(1);
+}
+
+function formatDistance(meters: number | undefined): { value: string; unit: string } {
+  if (meters === undefined) return { value: '—', unit: 'm' };
+  if (meters >= 1000) return { value: (meters / 1000).toFixed(2), unit: 'km' };
+  return { value: String(Math.round(meters)), unit: 'm' };
 }
 
 /** Set a value and shrink the placeholder so a missing metric isn't a giant bar. */
@@ -139,23 +149,17 @@ export function render(els: Elements, state: ViewState): void {
 
   setValue(els.elapsed, bike?.elapsedTime === undefined ? '—' : formatDuration(bike.elapsedTime));
 
-  const distance = bike?.totalDistance;
-  if (distance === undefined) {
-    setValue(els.distance, '—');
-    els.distanceUnit.textContent = 'm';
-  } else if (distance >= 1000) {
-    setValue(els.distance, (distance / 1000).toFixed(2));
-    els.distanceUnit.textContent = 'km';
-  } else {
-    setValue(els.distance, String(Math.round(distance)));
-    els.distanceUnit.textContent = 'm';
-  }
+  const distance = formatDistance(bike?.totalDistance);
+  setValue(els.distance, distance.value);
+  els.distanceUnit.textContent = distance.unit;
 
   setValue(els.calories, integer(bike?.totalEnergy));
 
   setValue(els.ridePower, integer(bike?.instantaneousPower));
   setValue(els.rideCadence, integer(bike?.instantaneousCadence));
   setValue(els.rideSpeed, oneDecimal(bike?.instantaneousSpeed));
+  setValue(els.rideDistance, distance.value);
+  els.rideDistanceUnit.textContent = distance.unit;
   setValue(els.rideElapsed, bike?.elapsedTime === undefined ? '—' : formatDuration(bike.elapsedTime));
 }
 

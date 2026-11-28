@@ -61,7 +61,11 @@ function update(patch: Partial<ViewState>): void {
 }
 
 function feedTunnel(): void {
-  tunnel?.setMotion(bikeState?.instantaneousSpeed ?? 0, bikeState?.instantaneousCadence ?? 0);
+  tunnel?.setMotion(
+    bikeState?.instantaneousSpeed ?? 0,
+    bikeState?.instantaneousCadence ?? 0,
+    bikeState?.totalDistance,
+  );
 }
 
 function setMode(mode: ViewMode): void {

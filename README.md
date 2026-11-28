@@ -144,9 +144,9 @@ What it shows: **Power** as the hero figure, then Cadence, Speed, Resistance (wi
 
 ### Ride view
 
-The **Ride** toggle switches to a full-screen neon road in the spirit of Top Gear (SNES). The road scrolls with speed, bends through procedurally generated left/right sections, and rolls over gentle hills. Neon poles line both edges and their glow pulses with cadence. A minimal HUD overlays power, cadence, speed, and elapsed. Motion respects `prefers-reduced-motion`.
+The **Ride** toggle switches to a full-screen neon road in the spirit of Top Gear (SNES). The road advances by **actual distance travelled** — so its movement always agrees with the Distance readout — bends through procedurally generated left/right sections, and rolls over gentle hills. Neon poles line both edges and their glow pulses with cadence. A minimal HUD overlays power, cadence, speed, distance, and elapsed. Milestone signs appear every 500 m, with larger markers at 1 km and 10 km intervals; the numbers are absolute, so they keep counting across track loops.
 
-Motion feel is tuned in `web/src/tunnel.ts` (`SPEED_UNITS_PER_KMH` for travel pace, the pole interval for scenery density).
+The distance mapping is `UNITS_PER_METER` in `web/src/tunnel.ts`; pole spacing and milestone rank are tuned there too.
 
 Roadmap: when the Polar H9 arrives, the road will adopt a five-zone heart-rate palette (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and beat faster as heart rate rises.
 

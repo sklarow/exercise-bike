@@ -511,7 +511,8 @@ body.riding .placeholder {
 
 .ride-metrics {
   display: flex;
-  gap: clamp(20px, 4vw, 48px);
+  flex-wrap: wrap;
+  gap: 10px clamp(18px, 3.5vw, 44px);
   padding-bottom: 8px;
 }
 

@@ -8,7 +8,7 @@
  */
 
 export interface TunnelHandle {
-  setMotion(speedKmh: number, cadenceRpm: number): void;
+  setMotion(speedKmh: number, cadenceRpm: number, distanceM?: number): void;
   start(): void;
   stop(): void;
   destroy(): void;
@@ -49,15 +49,24 @@ interface Star {
   speed: number;
 }
 
+interface Milestone {
+  meters: number;
+  rank: number;
+}
+
 // Tuning knobs — the motion feel lives here.
 const SEGMENT_LENGTH = 200;
+/** 1 world unit = 1 cm, so distance on screen maps 1:1 to metres travelled. */
+const UNITS_PER_METER = 100;
+const SEGMENT_METERS = SEGMENT_LENGTH / UNITS_PER_METER;
 const RUMBLE_LENGTH = 3;
 const ROAD_WIDTH = 1600;
 const CAMERA_HEIGHT = 1050;
 const CAMERA_DEPTH = 1 / Math.tan(((100 / 2) * Math.PI) / 180);
 const DRAW_DISTANCE = 140;
-const TRACK_SEGMENTS = 1800;
-const SPEED_UNITS_PER_KMH = 32;
+/** 15,000 segments x 2 m = a 30 km loop. */
+const TRACK_SEGMENTS = 15000;
+const TRACK_LENGTH_METERS = TRACK_SEGMENTS * SEGMENT_METERS;
 const SMOOTHING_TAU = 0.4;
 const HORIZON_RATIO = 0.45;
 
@@ -132,8 +141,8 @@ function buildTrack(): Segment[] {
   }
 
   const elevation = (i: number): number =>
-    700 * Math.sin((i / TRACK_SEGMENTS) * Math.PI * 2 * 3) +
-    350 * Math.sin((i / TRACK_SEGMENTS) * Math.PI * 2 * 7);
+    700 * Math.sin((i / TRACK_SEGMENTS) * Math.PI * 2 * 25) +
+    350 * Math.sin((i / TRACK_SEGMENTS) * Math.PI * 2 * 58);
 
   return Array.from({ length: TRACK_SEGMENTS }, (_, i) =>
     createSegment(i, curves[i], elevation(i), elevation(i + 1)),
@@ -159,8 +168,11 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
 
   let targetSpeed = 0;
   let targetCadence = 0;
+  let targetDistance = 0;
+  let hasDistance = false;
   let displaySpeed = 0;
   let displayCadence = 0;
+  let displayDistance = 0;
   let position = 0;
   let pedalPhase = 0;
   let pulse = 1;
@@ -309,7 +321,64 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
     ctx.globalCompositeOperation = 'source-over';
   }
 
-  function renderSegment(segment: Segment): void {
+  function formatMilestone(meters: number): string {
+    if (meters >= 1000) {
+      const km = meters / 1000;
+      return Number.isInteger(km) ? `${km} km` : `${km.toFixed(1)} km`;
+    }
+    return `${Math.round(meters)} m`;
+  }
+
+  function roundedRectPath(x: number, y: number, w: number, h: number, r: number): void {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawMilestone(x: number, y: number, w: number, r: number, milestone: Milestone): void {
+    const heightFactor = milestone.rank === 3 ? 1.15 : milestone.rank === 2 ? 0.85 : 0.65;
+    const height = w * heightFactor;
+    const color = milestone.rank === 3 ? '#ffe8a3' : '#d9f8ff';
+    const leftX = x - w - r * 2.5;
+    const rightX = x + w + r * 2.5;
+
+    drawPost(leftX, y, height, color);
+    drawPost(rightX, y, height, color);
+
+    if (w < 45) return;
+
+    const label = formatMilestone(milestone.meters);
+    const fontSize = Math.max(10, Math.min(milestone.rank === 3 ? 28 : 22, w * 0.075));
+    ctx.font = `600 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    const padX = fontSize * 0.55;
+    const signW = ctx.measureText(label).width + padX * 2;
+    const signH = fontSize * 1.7;
+    const signX = Math.min(width - signW - 6, Math.max(6, leftX - signW / 2));
+    const signY = Math.max(6, y - height - signH - 8);
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(5, 9, 18, 0.88)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    roundedRectPath(signX, signY, signW, signH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, signX + signW / 2, signY + signH / 2 + 0.5);
+  }
+
+  function renderSegment(segment: Segment, milestone?: Milestone): void {
     const { p1, p2 } = segment;
     const x1 = p1.screen.x;
     const y1 = p1.screen.y;
@@ -361,7 +430,9 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
       COLORS.edgeRight,
     );
 
-    if (segment.index % 6 === 0) {
+    if (milestone) {
+      drawMilestone(x1, y1, w1, r1, milestone);
+    } else if (segment.index % 6 === 0) {
       drawPost(x1 - w1 - r1 * 2.5, y1, w1 * 0.45, COLORS.postLeft);
       drawPost(x1 + w1 + r1 * 2.5, y1, w1 * 0.45, COLORS.postRight);
     }
@@ -376,6 +447,7 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
       playerSegment.p1.world.y +
       (playerSegment.p2.world.y - playerSegment.p1.world.y) * playerPercent;
 
+    const loopIndex = Math.floor(displayDistance / TRACK_LENGTH_METERS);
     let maxY = height;
     let x = 0;
     let dx = -(baseSegment.curve * basePercent);
@@ -399,7 +471,16 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
         continue;
       }
 
-      renderSegment(segment);
+      const segmentMeters = segment.index * SEGMENT_METERS;
+      const milestone: Milestone | undefined =
+        segmentMeters > 0 && segmentMeters % 500 === 0
+          ? {
+              meters: (loopIndex + (looped ? 1 : 0)) * TRACK_LENGTH_METERS + segmentMeters,
+              rank: segmentMeters % 10000 === 0 ? 3 : segmentMeters % 1000 === 0 ? 2 : 1,
+            }
+          : undefined;
+
+      renderSegment(segment, milestone);
       maxY = segment.p2.screen.y;
     }
   }
@@ -439,8 +520,15 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
     displaySpeed += (targetSpeed - displaySpeed) * (1 - Math.exp(-dt / SMOOTHING_TAU));
     displayCadence += (targetCadence - displayCadence) * (1 - Math.exp(-dt / SMOOTHING_TAU));
 
-    position =
-      (position + Math.max(0, displaySpeed) * SPEED_UNITS_PER_KMH * motionScale * dt) % trackLength;
+    if (hasDistance) {
+      const difference = targetDistance - displayDistance;
+      if (Math.abs(difference) > 30) displayDistance = targetDistance;
+      else displayDistance += difference * (1 - Math.exp(-dt / 0.3));
+    } else {
+      displayDistance += (Math.max(0, displaySpeed) / 3.6) * motionScale * dt;
+    }
+    position = (displayDistance * UNITS_PER_METER) % trackLength;
+
     pedalPhase = (pedalPhase + (Math.max(0, displayCadence) / 60) * dt) % 1;
     pulse = 0.7 + 0.3 * Math.cos(pedalPhase * Math.PI * 2);
     sceneTime += dt;
@@ -472,9 +560,15 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
   }
 
   return {
-    setMotion(speedKmh, cadenceRpm) {
+    setMotion(speedKmh, cadenceRpm, distanceM) {
       targetSpeed = Math.max(0, Number.isFinite(speedKmh) ? speedKmh : 0);
       targetCadence = Math.max(0, Number.isFinite(cadenceRpm) ? cadenceRpm : 0);
+      if (distanceM !== undefined && Number.isFinite(distanceM)) {
+        targetDistance = Math.max(0, distanceM);
+        hasDistance = true;
+      } else {
+        hasDistance = false;
+      }
     },
     start() {
       if (running) return;
