@@ -12,6 +12,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
 import { heartRateIntensity, heartRateZoneColor } from '../../src/hr-zones';
+import { createGround3D } from './ground3d';
 import type { RideSceneHandle } from './ride-scene';
 
 const TRACK_LENGTH = 30000; // metres per loop
@@ -338,6 +339,16 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   scene.fog = new THREE.FogExp2(0x03040a, 0.007);
 
   const camera = new THREE.PerspectiveCamera(76, 1, 0.1, 600);
+  scene.add(
+    createGround3D({
+      halfWidth: ROAD_HALF_WIDTH,
+      trackLength: TRACK_LENGTH,
+      endZ: TRACK_LENGTH + EXTENSION,
+      pathX,
+      pathY,
+      lateral,
+    }),
+  );
   const road = buildRoadGeometry();
   scene.add(
     new THREE.Mesh(
