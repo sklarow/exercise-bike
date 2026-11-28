@@ -193,16 +193,18 @@ function buildMilestones(): { signs: THREE.Object3D[]; poles: THREE.InstancedMes
         map: texture,
         transparent: true,
         depthWrite: false,
+        depthTest: false,
         toneMapped: false,
       }),
     );
     const scale = rank === 3 ? 11 : rank === 2 ? 9 : 7;
     sprite.scale.set(scale, scale * 0.375, 1);
     sprite.position.set(
-      x + normal.x * (ROAD_HALF_WIDTH + 2),
-      y + 6,
-      z + normal.z * (ROAD_HALF_WIDTH + 2),
+      x + normal.x * (ROAD_HALF_WIDTH + 4.5),
+      y + 7,
+      z + normal.z * (ROAD_HALF_WIDTH + 4.5),
     );
+    sprite.renderOrder = 10;
     signs.push(sprite);
   }
 
@@ -274,7 +276,8 @@ export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
       depthWrite: false,
       uniforms: {
         topColor: { value: new THREE.Color(0x02030a) },
-        bottomColor: { value: new THREE.Color(0x101c3d) },
+        horizonColor: { value: new THREE.Color(0x1b3a6b) },
+        groundColor: { value: new THREE.Color(0x03050a) },
       },
       vertexShader: `
         varying vec3 vPosition;
@@ -286,10 +289,15 @@ export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
       fragmentShader: `
         varying vec3 vPosition;
         uniform vec3 topColor;
-        uniform vec3 bottomColor;
+        uniform vec3 horizonColor;
+        uniform vec3 groundColor;
         void main() {
           float h = normalize(vPosition).y;
-          gl_FragColor = vec4(mix(bottomColor, topColor, smoothstep(-0.05, 0.35, h)), 1.0);
+          vec3 sky = mix(horizonColor, topColor, smoothstep(0.0, 0.45, h));
+          vec3 color = mix(groundColor, sky, smoothstep(-0.04, 0.02, h));
+          float glow = exp(-pow(h / 0.07, 2.0)) * 0.22 * step(0.0, h);
+          color += vec3(0.06, 0.18, 0.4) * glow;
+          gl_FragColor = vec4(color, 1.0);
         }
       `,
     }),
@@ -313,7 +321,6 @@ export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
   let displaySpeed = 0;
   let displayCadence = 0;
   let displayDistance = 0;
-  let pedalPhase = 0;
 
   let running = false;
   let raf = 0;
@@ -359,10 +366,6 @@ export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
     } else {
       displayDistance += (Math.max(0, displaySpeed) / 3.6) * motionScale * dt;
     }
-
-    pedalPhase = (pedalPhase + (Math.max(0, displayCadence) / 60) * dt) % 1;
-    const pulse = 0.5 + 0.5 * Math.cos(pedalPhase * Math.PI * 2);
-    bloom.strength = 0.6 + 0.2 * pulse;
 
     const z = displayDistance % TRACK_LENGTH;
     const x = pathX(z);
