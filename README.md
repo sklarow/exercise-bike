@@ -150,6 +150,10 @@ The distance mapping is `UNITS_PER_METER` in `web/src/tunnel.ts`; pole spacing a
 
 Roadmap: when the Polar H9 arrives, the road will adopt a five-zone heart-rate palette (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and beat faster as heart rate rises.
 
+### 3D prototype
+
+Add `?renderer=3d` to load an experimental Three.js version of the ride scene: real perspective camera, gradient sky, emissive road edges with bloom, instanced poles, and milestone signs. It is lazy-loaded (about 141 KB gzip) and only fetched when the flag is present; the Canvas road remains the default. Both scenes share the same motion and distance contract, so they can be compared directly on the tablet before choosing one.
+
 ### Heart-rate profile
 
 The metrics view has an age setting. Max heart rate uses **MHR = 220 − age**, stored locally, and the five zones use the standard 50/60/70/80/90% bands. The age drives the zone readout in the simulation panel today and will drive the ride palette once the Polar H9 is connected.
@@ -211,7 +215,8 @@ web/
   src/
     main.ts      dashboard bootstrap and state
     ble.ts       Web Bluetooth connect + notifications
-    tunnel.ts    neon pseudo-3D road renderer
+    tunnel.ts    neon pseudo-3D road renderer (default)
+    road3d.ts    experimental Three.js scene (?renderer=3d)
     mock.ts      ?mock=1 simulation panel
     profile.ts   persisted age setting
     ui.ts        tile rendering and theme

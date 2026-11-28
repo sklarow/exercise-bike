@@ -25,9 +25,20 @@ initTheme();
 initProfile(els);
 updateThemeButtonLabel(els.themeToggle);
 
+function webglAvailable(): boolean {
+  try {
+    const probe = document.createElement('canvas');
+    return Boolean(probe.getContext('webgl2') ?? probe.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+const use3d =
+  new URLSearchParams(window.location.search).get('renderer') === '3d' && webglAvailable();
+
 const tunnelCanvas = document.getElementById('tunnel');
-const tunnel: TunnelHandle | undefined =
-  tunnelCanvas instanceof HTMLCanvasElement ? createTunnel(tunnelCanvas) : undefined;
+let tunnel: TunnelHandle | undefined;
 
 const supported = isWebBluetoothSupported();
 const params = new URLSearchParams(window.location.search);
@@ -185,3 +196,22 @@ if (mockEnabled) {
   simulating = true;
   update({ simulated: true, connection: 'connected', activity: 'riding' });
 }
+
+async function setupTunnel(): Promise<void> {
+  if (!(tunnelCanvas instanceof HTMLCanvasElement)) return;
+
+  if (use3d) {
+    const { createRoad3D } = await import('./road3d');
+    tunnel = createRoad3D(tunnelCanvas);
+    document.body.dataset.renderer = '3d';
+    console.info('Ride scene: Three.js prototype (?renderer=3d)');
+  } else {
+    tunnel = createTunnel(tunnelCanvas);
+    document.body.dataset.renderer = 'canvas';
+  }
+
+  feedTunnel();
+  if (view.mode === 'ride') tunnel.start();
+}
+
+void setupTunnel();
