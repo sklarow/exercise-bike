@@ -1833,23 +1833,12 @@ body.riding .placeholder {
 }
 
 .program-tile-time {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
+  display: block;
   color: var(--accent);
   font-size: clamp(30px, 3vw, 36px);
   font-weight: 650;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-}
-
-.program-tile-time::before {
-  content: '';
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 
 .program-tile-name {

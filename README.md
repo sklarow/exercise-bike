@@ -156,7 +156,7 @@ The scene is a lazy-loaded Three.js chunk so the metrics view stays light.
 
 ### Programs
 
-Choose **Programs** from the menu to run structured workouts that **suggest** cadence and resistance — it never writes to the bike. The built-in **Cadence HIIT** is the 10-minute program: a 2-minute warm-up, four alternating climb/power/sprint intervals with recoveries, and a cool-down. The tile headlines the time as an accent bullet — **10:00** — above the **Cadence HIIT** name, with centered **4 intervals / 9 phases** stats and a big **Start program** button. **Show more info** at the bottom of the tile opens a centered modal with the description, phase timeline, and full plan; the plan rows include each phase's focus. The layout is a grid, ready for many programs, filters, and favorites.
+Choose **Programs** from the menu to run structured workouts that **suggest** cadence and resistance — it never writes to the bike. The built-in **Cadence HIIT** is the 10-minute program: a 2-minute warm-up, four alternating climb/power/sprint intervals with recoveries, and a cool-down. The tile headlines the time in the accent colour — **10:00** — above the **Cadence HIIT** name, with centered **4 intervals / 9 phases** stats and a big **Start program** button. **Show more info** at the bottom of the tile opens a centered modal with the description, phase timeline, and full plan; the plan rows include each phase's focus. The layout is a grid, ready for many programs, filters, and favorites.
 
 The phase timeline is tappable: selecting a phase in the modal opens its time range, targets, and focus. A live panel appears above the grid while a program is active.
 
