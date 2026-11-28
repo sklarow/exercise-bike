@@ -1,5 +1,12 @@
 import { formatDuration, type BikeState } from '../../src/ftms';
-import { MAX_AGE, MIN_AGE, maxHeartRate } from '../../src/hr-zones';
+import {
+  MAX_AGE,
+  MIN_AGE,
+  heartRateZone,
+  heartRateZoneColor,
+  heartRateZoneRange,
+  maxHeartRate,
+} from '../../src/hr-zones';
 import {
   CADENCE_HIIT,
   compareRange,
@@ -7,7 +14,6 @@ import {
   formatRpm,
   programDuration,
   resistanceBand,
-  rpmBand,
   type PhaseKind,
   type WorkoutPhase,
 } from '../../src/program';
@@ -47,11 +53,10 @@ export interface Elements {
   metricsView: HTMLElement;
   rideHud: HTMLElement;
   ridePower: HTMLElement;
-  rideCadence: HTMLElement;
   rideSpeed: HTMLElement;
   rideDistance: HTMLElement;
   rideDistanceUnit: HTMLElement;
-  rideElapsed: HTMLElement;
+  rideCalories: HTMLElement;
   ageInput: HTMLInputElement;
   maxHr: HTMLElement;
   hint: HTMLElement;
@@ -94,27 +99,29 @@ export interface Elements {
   programsStop: HTMLButtonElement;
   programsRide: HTMLButtonElement;
 
-  programBanner: HTMLElement;
-  programBannerProgram: HTMLElement;
-  programKind: HTMLElement;
-  programPhaseTitle: HTMLElement;
-  programTimer: HTMLElement;
-  programTotal: HTMLElement;
-  programProgress: HTMLElement;
-  programStateNote: HTMLElement;
+  rideCockpit: HTMLElement;
+  cockpitProgram: HTMLElement;
+  cockpitPhase: HTMLElement;
+  cockpitStateNote: HTMLElement;
+  cockpitControls: HTMLElement;
+  cockpitCadence: HTMLElement;
+  cockpitCadenceValue: HTMLElement;
+  cockpitCadenceGoal: HTMLElement;
+  cockpitCadenceFeedback: HTMLElement;
+  cockpitResistance: HTMLElement;
+  cockpitResistanceValue: HTMLElement;
+  cockpitResistanceGoal: HTMLElement;
+  cockpitResistanceFeedback: HTMLElement;
+  cockpitHr: HTMLElement;
+  cockpitHrValue: HTMLElement;
+  cockpitHrZone: HTMLElement;
+  cockpitHrDot: HTMLElement;
+  cockpitTime: HTMLElement;
+  cockpitTimeLabel: HTMLElement;
+  cockpitTimeValue: HTMLElement;
+  cockpitTimeSub: HTMLElement;
   programPause: HTMLButtonElement;
   programStop: HTMLButtonElement;
-  programTargets: HTMLElement;
-  programCadenceTarget: HTMLElement;
-  programCadenceBand: HTMLElement;
-  programCadenceMarker: HTMLElement;
-  programCadenceValue: HTMLElement;
-  programCadenceFeedback: HTMLElement;
-  programResistanceTarget: HTMLElement;
-  programResistanceBand: HTMLElement;
-  programResistanceMarker: HTMLElement;
-  programResistanceValue: HTMLElement;
-  programResistanceFeedback: HTMLElement;
   programFocus: HTMLElement;
   programNext: HTMLElement;
 
@@ -157,11 +164,10 @@ export function getElements(): Elements {
     metricsView: byId('metrics-view'),
     rideHud: byId('ride-hud'),
     ridePower: byId('ride-power'),
-    rideCadence: byId('ride-cadence'),
     rideSpeed: byId('ride-speed'),
     rideDistance: byId('ride-distance'),
     rideDistanceUnit: byId('ride-distance-unit'),
-    rideElapsed: byId('ride-elapsed'),
+    rideCalories: byId('ride-calories'),
     ageInput: byId<HTMLInputElement>('age-input'),
     maxHr: byId('max-hr'),
     hint: byId('hint'),
@@ -204,27 +210,29 @@ export function getElements(): Elements {
     programsStop: byId<HTMLButtonElement>('programs-stop'),
     programsRide: byId<HTMLButtonElement>('programs-ride'),
 
-    programBanner: byId('program-banner'),
-    programBannerProgram: byId('program-banner-program'),
-    programKind: byId('program-kind'),
-    programPhaseTitle: byId('program-phase-title'),
-    programTimer: byId('program-timer'),
-    programTotal: byId('program-total'),
-    programProgress: byId('program-progress'),
-    programStateNote: byId('program-state-note'),
+    rideCockpit: byId('ride-cockpit'),
+    cockpitProgram: byId('cockpit-program'),
+    cockpitPhase: byId('cockpit-phase'),
+    cockpitStateNote: byId('cockpit-state-note'),
+    cockpitControls: byId('cockpit-controls'),
+    cockpitCadence: byId('cockpit-cadence'),
+    cockpitCadenceValue: byId('cockpit-cadence-value'),
+    cockpitCadenceGoal: byId('cockpit-cadence-goal'),
+    cockpitCadenceFeedback: byId('cockpit-cadence-feedback'),
+    cockpitResistance: byId('cockpit-resistance'),
+    cockpitResistanceValue: byId('cockpit-resistance-value'),
+    cockpitResistanceGoal: byId('cockpit-resistance-goal'),
+    cockpitResistanceFeedback: byId('cockpit-resistance-feedback'),
+    cockpitHr: byId('cockpit-hr'),
+    cockpitHrValue: byId('cockpit-hr-value'),
+    cockpitHrZone: byId('cockpit-hr-zone'),
+    cockpitHrDot: byId('cockpit-hr-dot'),
+    cockpitTime: byId('cockpit-time'),
+    cockpitTimeLabel: byId('cockpit-time-label'),
+    cockpitTimeValue: byId('cockpit-time-value'),
+    cockpitTimeSub: byId('cockpit-time-sub'),
     programPause: byId<HTMLButtonElement>('program-pause'),
     programStop: byId<HTMLButtonElement>('program-stop'),
-    programTargets: byId('program-targets'),
-    programCadenceTarget: byId('program-cadence-target'),
-    programCadenceBand: byId('program-cadence-band'),
-    programCadenceMarker: byId('program-cadence-marker'),
-    programCadenceValue: byId('program-cadence-value'),
-    programCadenceFeedback: byId('program-cadence-feedback'),
-    programResistanceTarget: byId('program-resistance-target'),
-    programResistanceBand: byId('program-resistance-band'),
-    programResistanceMarker: byId('program-resistance-marker'),
-    programResistanceValue: byId('program-resistance-value'),
-    programResistanceFeedback: byId('program-resistance-feedback'),
     programFocus: byId('program-focus'),
     programNext: byId('program-next'),
 
@@ -272,6 +280,12 @@ const PHASE_KIND_LABELS: Record<PhaseKind, string> = {
   recovery: 'Recovery',
   cooldown: 'Cool-Down',
 };
+
+const PROGRAM_MINUTES = Math.round(programDuration(CADENCE_HIIT) / 60);
+const PROGRAM_INTERVALS = CADENCE_HIIT.phases.filter((phase) => phase.kind === 'interval').length;
+const PROGRAM_PHASES = CADENCE_HIIT.phases.length;
+const PROGRAM_META_TEXT = `${PROGRAM_MINUTES} min · ${PROGRAM_INTERVALS} intervals · ${PROGRAM_PHASES} phases`;
+const PROGRAM_META_LINE = `${CADENCE_HIIT.name} · ${PROGRAM_META_TEXT}`;
 
 interface PhaseEntry {
   phase: WorkoutPhase;
@@ -327,15 +341,10 @@ export function initProgramUI(els: Elements): void {
   els.programTimeline.replaceChildren();
   els.programPlan.replaceChildren();
 
-  const minutes = Math.round(programDuration(CADENCE_HIIT) / 60);
-  const intervals = CADENCE_HIIT.phases.filter((phase) => phase.kind === 'interval').length;
-  const phases = CADENCE_HIIT.phases.length;
-  const metaText = `${minutes} min · ${intervals} intervals · ${phases} phases`;
-
   const metaItems = [
-    { value: minutes, label: 'min' },
-    { value: intervals, label: 'intervals' },
-    { value: phases, label: 'phases' },
+    { value: PROGRAM_MINUTES, label: 'min' },
+    { value: PROGRAM_INTERVALS, label: 'intervals' },
+    { value: PROGRAM_PHASES, label: 'phases' },
   ];
   els.programMeta.replaceChildren(
     ...metaItems.map(({ value, label }) => {
@@ -347,8 +356,7 @@ export function initProgramUI(els: Elements): void {
       return item;
     }),
   );
-  els.programsMeta.textContent = `${CADENCE_HIIT.name} · ${metaText}`;
-  els.programBannerProgram.textContent = `${CADENCE_HIIT.name} · ${metaText}`;
+  els.programsMeta.textContent = PROGRAM_META_LINE;
 
   els.programPhaseDetail.hidden = true;
   els.programTimelineHint.hidden = false;
@@ -437,137 +445,36 @@ export function initProgramUI(els: Elements): void {
   }
 }
 
-interface TargetSpec {
-  value: number | undefined;
-  bandMin: number;
-  bandMax: number;
-  compareMin: number;
-  compareMax: number;
-  openMax?: boolean;
-  scaleMax: number;
-  label: string;
-  unit: string;
-  belowText: string;
-  aboveText: string;
+function pauseNote(programView: ProgramView): string {
+  return programView.status === 'auto-paused'
+    ? 'Paused — start pedaling to resume'
+    : programView.status === 'manual-paused'
+      ? 'Paused'
+      : '';
 }
 
-function updateTarget(
-  targetEl: HTMLElement,
-  bandEl: HTMLElement,
-  markerEl: HTMLElement,
-  valueEl: HTMLElement,
-  feedbackEl: HTMLElement,
-  spec: TargetSpec,
-): void {
-  targetEl.textContent = spec.label;
-
-  const bandLeft = Math.max(0, Math.min(100, (spec.bandMin / spec.scaleMax) * 100));
-  const bandRight = Math.max(0, Math.min(100, (spec.bandMax / spec.scaleMax) * 100));
-  bandEl.style.left = `${bandLeft}%`;
-  bandEl.style.width = `${Math.max(0, bandRight - bandLeft)}%`;
-
-  const value = spec.value;
-  if (value === undefined || !Number.isFinite(value)) {
-    markerEl.hidden = true;
-    valueEl.textContent = '—';
-    feedbackEl.textContent = '';
-    feedbackEl.dataset.state = '';
-    return;
-  }
-
-  markerEl.hidden = false;
-  markerEl.style.left = `${(Math.max(0, Math.min(spec.scaleMax, value)) / spec.scaleMax) * 100}%`;
-  valueEl.textContent = spec.unit ? `You ${Math.round(value)} ${spec.unit}` : `You ${Math.round(value)}`;
-
-  const status = compareRange(value, spec.compareMin, spec.compareMax, spec.openMax === true);
-  if (status === 'on') {
-    feedbackEl.textContent = '✓ On target';
-    feedbackEl.dataset.state = 'on';
-  } else if (status === 'below') {
-    feedbackEl.textContent = spec.belowText;
-    feedbackEl.dataset.state = 'adjust';
-  } else {
-    feedbackEl.textContent = spec.aboveText;
-    feedbackEl.dataset.state = 'adjust';
-  }
+function nextLabel(programView: ProgramView): string {
+  return programView.next
+    ? `Next up: ${programView.next.title} · ${formatRpm(programView.next)}`
+    : 'Next up: finish';
 }
 
-function renderTargets(els: Elements, state: ViewState, phase: WorkoutPhase): void {
-  const [cadenceLow, cadenceHigh] = rpmBand(phase, 130);
-  updateTarget(
-    els.programCadenceTarget,
-    els.programCadenceBand,
-    els.programCadenceMarker,
-    els.programCadenceValue,
-    els.programCadenceFeedback,
-    {
-      value: state.bike?.instantaneousCadence,
-      bandMin: cadenceLow,
-      bandMax: cadenceHigh,
-      compareMin: phase.rpm[0],
-      compareMax: phase.rpm[1],
-      openMax: phase.rpmOpenMax,
-      scaleMax: 130,
-      label: formatRpm(phase),
-      unit: 'rpm',
-      belowText: '↑ Pedal faster',
-      aboveText: '↓ Ease off',
-    },
-  );
-
-  const [resistanceLow, resistanceHigh] = resistanceBand(phase);
-  updateTarget(
-    els.programResistanceTarget,
-    els.programResistanceBand,
-    els.programResistanceMarker,
-    els.programResistanceValue,
-    els.programResistanceFeedback,
-    {
-      value: state.bike?.resistanceLevel,
-      bandMin: resistanceLow,
-      bandMax: resistanceHigh,
-      compareMin: resistanceLow,
-      compareMax: resistanceHigh,
-      scaleMax: 100,
-      label: `${resistanceLow}–${resistanceHigh} · effort ${formatEffort(phase)}`,
-      unit: '',
-      belowText: '↑ Knob up',
-      aboveText: '↓ Knob down',
-    },
-  );
-}
-
-/** Update the phase/timer/progress copy in either surface. */
-function fillProgramSummary(
-  els: Elements,
-  programView: ProgramView,
-  surface: 'ride' | 'programs',
-): void {
-  const kindEl = surface === 'ride' ? els.programKind : els.programsKind;
-  const titleEl = surface === 'ride' ? els.programPhaseTitle : els.programsPhaseTitle;
-  const timerEl = surface === 'ride' ? els.programTimer : els.programsTimer;
-  const totalEl = surface === 'ride' ? els.programTotal : els.programsTotal;
-  const progressEl = surface === 'ride' ? els.programProgress : els.programsProgress;
-  const focusEl = surface === 'ride' ? els.programFocus : els.programsFocus;
-  const nextEl = surface === 'ride' ? els.programNext : els.programsNext;
-  const stateNoteEl = surface === 'ride' ? els.programStateNote : els.programsStateNote;
-  const pauseEl = surface === 'ride' ? els.programPause : els.programsPause;
-  const stopEl = surface === 'ride' ? els.programStop : els.programsStop;
-
+/** Programs tab live panel; the ride has its own cockpit. */
+function fillProgramsSummary(els: Elements, programView: ProgramView): void {
   if (programView.status === 'finished') {
-    kindEl.hidden = true;
-    kindEl.textContent = 'Complete';
-    titleEl.textContent = 'Program complete';
-    timerEl.textContent = '0:00';
-    totalEl.textContent = `${formatDuration(programView.total)} done`;
-    progressEl.style.width = '100%';
-    focusEl.textContent = 'Nice work. Session totals are shown in the finish card.';
-    stateNoteEl.textContent = '';
-    nextEl.textContent = '';
-    if (surface === 'programs') els.programsTargetsText.textContent = '';
-    pauseEl.disabled = true;
-    pauseEl.textContent = 'Pause';
-    stopEl.textContent = 'Done';
+    els.programsKind.hidden = true;
+    els.programsKind.textContent = 'Complete';
+    els.programsPhaseTitle.textContent = 'Program complete';
+    els.programsTimer.textContent = '0:00';
+    els.programsTotal.textContent = `${formatDuration(programView.total)} done`;
+    els.programsProgress.style.width = '100%';
+    els.programsFocus.textContent = 'Nice work. Session totals are shown in the finish card.';
+    els.programsStateNote.textContent = '';
+    els.programsTargetsText.textContent = '';
+    els.programsNext.textContent = '';
+    els.programsPause.disabled = true;
+    els.programsPause.textContent = 'Pause';
+    els.programsStop.textContent = 'Done';
     return;
   }
 
@@ -576,42 +483,194 @@ function fillProgramSummary(
 
   const phase = position.phase;
   const [resistanceLow, resistanceHigh] = resistanceBand(phase);
-
   const kindLabel = PHASE_KIND_LABELS[phase.kind];
-  kindEl.hidden = kindLabel === phase.title;
-  kindEl.textContent = kindLabel;
-  titleEl.textContent = phase.title;
-  timerEl.textContent = formatDuration(Math.max(0, Math.ceil(position.phaseRemaining)));
-  totalEl.textContent = `${formatDuration(Math.max(0, Math.ceil(position.totalRemaining)))} left`;
-  progressEl.style.width = `${Math.min(100, Math.max(0, (position.phaseElapsed / phase.durationSec) * 100))}%`;
-  focusEl.textContent = phase.focus;
-  stateNoteEl.textContent =
-    programView.status === 'auto-paused'
-      ? 'Paused — start pedaling to resume'
-      : programView.status === 'manual-paused'
-        ? 'Paused'
-        : '';
-  nextEl.textContent = programView.next
-    ? `Next up: ${programView.next.title} · ${formatRpm(programView.next)}`
-    : 'Next up: finish';
 
-  if (surface === 'programs') {
-    els.programsTargetsText.textContent = `Target ${formatRpm(phase)} · effort ${formatEffort(phase)} · resistance ${resistanceLow}–${resistanceHigh}`;
-  }
+  els.programsKind.hidden = kindLabel === phase.title;
+  els.programsKind.textContent = kindLabel;
+  els.programsPhaseTitle.textContent = phase.title;
+  els.programsTimer.textContent = formatDuration(Math.max(0, Math.ceil(position.phaseRemaining)));
+  els.programsTotal.textContent = `${formatDuration(Math.max(0, Math.ceil(position.totalRemaining)))} left`;
+  els.programsProgress.style.width = `${Math.min(100, Math.max(0, (position.phaseElapsed / phase.durationSec) * 100))}%`;
+  els.programsFocus.textContent = phase.focus;
+  els.programsStateNote.textContent = pauseNote(programView);
+  els.programsNext.textContent = nextLabel(programView);
+  els.programsTargetsText.textContent = `Target ${formatRpm(phase)} · effort ${formatEffort(phase)} · resistance ${resistanceLow}–${resistanceHigh}`;
 
   const paused = programView.status === 'auto-paused' || programView.status === 'manual-paused';
-  pauseEl.textContent = paused ? 'Resume' : 'Pause';
-  pauseEl.disabled = programView.status === 'arming';
-  stopEl.textContent = 'Stop';
+  els.programsPause.textContent = paused ? 'Resume' : 'Pause';
+  els.programsPause.disabled = programView.status === 'arming';
+  els.programsStop.textContent = 'Stop';
+}
+
+interface CockpitTarget {
+  value: number | undefined;
+  goal: string;
+  compareMin: number;
+  compareMax: number;
+  openMax?: boolean;
+  belowText: string;
+  aboveText: string;
+}
+
+function renderCockpitTarget(
+  tile: HTMLElement,
+  valueEl: HTMLElement,
+  goalEl: HTMLElement,
+  feedbackEl: HTMLElement,
+  target: CockpitTarget,
+): void {
+  setValue(valueEl, integer(target.value));
+  goalEl.textContent = target.goal;
+
+  const value = target.value;
+  if (value === undefined || !Number.isFinite(value)) {
+    feedbackEl.textContent = '';
+    tile.dataset.state = '';
+    return;
+  }
+
+  const status = compareRange(value, target.compareMin, target.compareMax, target.openMax === true);
+  if (status === 'on') {
+    feedbackEl.textContent = '✓ On target';
+    tile.dataset.state = 'on';
+  } else if (status === 'below') {
+    feedbackEl.textContent = target.belowText;
+    tile.dataset.state = 'off';
+  } else {
+    feedbackEl.textContent = target.aboveText;
+    tile.dataset.state = 'off';
+  }
+}
+
+/** Ride cockpit: four hero metrics plus program header. Runs in free ride too. */
+function renderCockpit(
+  els: Elements,
+  state: ViewState,
+  programView: ProgramView | null,
+  active: boolean,
+): void {
+  const status = programView?.status;
+  const position = active ? (programView?.position ?? null) : null;
+  const phase = position?.phase;
+  const cadence = state.bike?.instantaneousCadence;
+  const resistance = state.bike?.resistanceLevel;
+
+  els.cockpitProgram.hidden = !active;
+  els.cockpitProgram.textContent = active ? PROGRAM_META_LINE : '';
+  els.cockpitPhase.textContent =
+    status === 'finished' ? 'Program complete' : phase ? phase.title : 'Free ride';
+
+  const showControls = active && status !== 'arming' && status !== 'finished';
+  els.cockpitControls.hidden = !showControls;
+  if (showControls && programView) {
+    const paused = status === 'auto-paused' || status === 'manual-paused';
+    els.programPause.textContent = paused ? 'Resume' : 'Pause';
+    els.programPause.disabled = false;
+    els.programStop.textContent = 'Stop';
+  }
+
+  const note = active && programView ? pauseNote(programView) : '';
+  els.cockpitStateNote.textContent = note;
+  els.cockpitStateNote.hidden = note === '';
+
+  if (active && phase) {
+    renderCockpitTarget(
+      els.cockpitCadence,
+      els.cockpitCadenceValue,
+      els.cockpitCadenceGoal,
+      els.cockpitCadenceFeedback,
+      {
+        value: cadence,
+        goal: `Goal ${formatRpm(phase)}`,
+        compareMin: phase.rpm[0],
+        compareMax: phase.rpm[1],
+        openMax: phase.rpmOpenMax,
+        belowText: '↑ Pedal faster',
+        aboveText: '↓ Ease off',
+      },
+    );
+
+    const [resistanceLow, resistanceHigh] = resistanceBand(phase);
+    renderCockpitTarget(
+      els.cockpitResistance,
+      els.cockpitResistanceValue,
+      els.cockpitResistanceGoal,
+      els.cockpitResistanceFeedback,
+      {
+        value: resistance,
+        goal: `Goal ${resistanceLow}–${resistanceHigh} · effort ${formatEffort(phase)}`,
+        compareMin: resistanceLow,
+        compareMax: resistanceHigh,
+        belowText: '↑ Knob up',
+        aboveText: '↓ Knob down',
+      },
+    );
+  } else {
+    setValue(els.cockpitCadenceValue, integer(cadence));
+    els.cockpitCadence.dataset.state = '';
+    els.cockpitCadenceGoal.textContent = '';
+    els.cockpitCadenceFeedback.textContent = '';
+
+    setValue(els.cockpitResistanceValue, integer(resistance));
+    els.cockpitResistance.dataset.state = '';
+    els.cockpitResistanceGoal.textContent = '';
+    els.cockpitResistanceFeedback.textContent = '';
+  }
+
+  const heartRate = state.bike?.heartRate;
+  const maxHr = maxHeartRate(loadAge());
+  if (heartRate === undefined || !Number.isFinite(heartRate)) {
+    setValue(els.cockpitHrValue, '—');
+    els.cockpitHrZone.textContent = 'No heart rate';
+    els.cockpitHrDot.style.background = 'var(--ink-muted)';
+  } else {
+    setValue(els.cockpitHrValue, integer(heartRate));
+    const zone = heartRateZone(heartRate, maxHr);
+    const [zoneLow, zoneHigh] = heartRateZoneRange(zone, maxHr);
+    els.cockpitHrZone.textContent =
+      zone === 0
+        ? `Below zone 1 · under ${Math.round(maxHr * 0.5)} bpm`
+        : `Zone ${zone} · ${zoneLow}–${zoneHigh} bpm`;
+    els.cockpitHrDot.style.background = heartRateZoneColor(heartRate, maxHr);
+  }
+
+  if (active && (status === 'finished' || !position)) {
+    els.cockpitTimeLabel.textContent = 'Complete';
+    setValue(els.cockpitTimeValue, '0:00');
+    els.cockpitTimeSub.textContent = `${formatDuration(programView?.total ?? 0)} done`;
+  } else if (active && position) {
+    els.cockpitTimeLabel.textContent = 'Phase left';
+    setValue(els.cockpitTimeValue, formatDuration(Math.max(0, Math.ceil(position.phaseRemaining))));
+    els.cockpitTimeSub.textContent = `${formatDuration(
+      Math.max(0, Math.ceil(position.totalRemaining)),
+    )} workout left`;
+  } else {
+    els.cockpitTimeLabel.textContent = 'Elapsed';
+    const elapsed = state.bike?.elapsedTime;
+    setValue(els.cockpitTimeValue, elapsed === undefined ? '—' : formatDuration(elapsed));
+    els.cockpitTimeSub.textContent = elapsed === undefined ? '' : 'Free ride';
+  }
+
+  if (active && position) {
+    els.programFocus.textContent = position.phase.focus;
+    els.programNext.textContent = programView?.next
+      ? `Next: ${programView.next.title} · ${formatRpm(programView.next)}`
+      : 'Next: finish';
+  } else {
+    els.programFocus.textContent = '';
+    els.programNext.textContent = '';
+  }
 }
 
 function renderProgram(els: Elements, state: ViewState): void {
   const programView = state.program ?? null;
   const active = programView !== null && programView.status !== 'idle';
   const riding = state.mode === 'ride';
+  const status = programView?.status;
 
   els.programStart.disabled = active;
   els.programActive.hidden = !active;
+  els.rideCockpit.hidden = !riding;
 
   const position = programView?.position ?? null;
   for (let index = 0; index < timelineSegments.length; index += 1) {
@@ -620,27 +679,18 @@ function renderProgram(els: Elements, state: ViewState): void {
     planRows[index]?.classList.toggle('active', isActive);
   }
 
-  const status = programView?.status;
-  const live = active && (status === 'running' || status === 'auto-paused' || status === 'manual-paused');
-
-  els.programBanner.hidden = !riding || !live;
-  els.programTargets.hidden = !riding || !live;
   els.programCountdown.hidden = !riding || !active || status !== 'arming';
   els.programTransition.hidden = !riding || !active || status !== 'running' || !programView?.showTransition;
   els.programFinish.hidden = !riding || !active || status !== 'finished';
+
+  if (active && programView) fillProgramsSummary(els, programView);
+  if (riding) renderCockpit(els, state, programView, active);
 
   if (!programView || !active) {
     lastAnnouncedPhase = '';
     lastAnnouncedStatus = '';
     els.programLive.textContent = '';
     return;
-  }
-
-  fillProgramSummary(els, programView, 'programs');
-
-  if (riding && live && position) {
-    fillProgramSummary(els, programView, 'ride');
-    renderTargets(els, state, position.phase);
   }
 
   if (status === 'arming') {
@@ -731,11 +781,10 @@ export function render(els: Elements, state: ViewState): void {
   setValue(els.calories, integer(bike?.totalEnergy));
 
   setValue(els.ridePower, integer(bike?.instantaneousPower));
-  setValue(els.rideCadence, integer(bike?.instantaneousCadence));
   setValue(els.rideSpeed, oneDecimal(bike?.instantaneousSpeed));
   setValue(els.rideDistance, distance.value);
   els.rideDistanceUnit.textContent = distance.unit;
-  setValue(els.rideElapsed, bike?.elapsedTime === undefined ? '—' : formatDuration(bike.elapsedTime));
+  setValue(els.rideCalories, integer(bike?.totalEnergy));
 
   renderProgram(els, state);
 }

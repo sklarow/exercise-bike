@@ -146,7 +146,9 @@ The top-left **hamburger menu** holds the title, connection/activity status, bat
 
 ### Ride view
 
-Choose **Ride** from the hamburger menu for a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road advances by **actual distance travelled** — so its movement always agrees with the Distance readout — with procedural curves and hills. A minimal HUD overlays power, cadence, speed, distance, and elapsed. Milestone signs appear every 500 m, with larger markers at 1 km and 10 km; their labels are absolute and keep counting across track loops.
+Choose **Ride** from the hamburger menu for a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road advances by **actual distance travelled** — so its movement always agrees with the Distance readout — with procedural curves and hills.
+
+A **ride cockpit** occupies the top: its four hero numbers are **cadence, resistance, heart rate, and time** (phase remaining while a program runs, elapsed in free ride). The program header holds the summary and current phase with Pause/Stop; cadence and resistance show their target and feedback directly under the value. **Power is no longer the hero** — it joins speed, distance, and calories as equal secondary stats in the bottom HUD. Milestone signs appear every 500 m, with larger markers at 1 km and 10 km; their labels are absolute and keep counting across track loops.
 
 The neon palette follows the five heart-rate zones (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and the glow beats at the current heart rate, with stronger modulation at higher intensity. Without heart rate the scene falls back to the default cyan/magenta and a gentle pulse. The mock panel drives this today; the Polar H9 will feed the same value.
 
@@ -160,7 +162,7 @@ The phase timeline is tappable: selecting a phase opens its time range, targets,
 
 - **Start program** switches to the Ride view and arms a 5-second countdown. The countdown waits for pedaling if the bike is idle, and holds if activity stops mid-countdown.
 - **Effort → resistance:** effort 1–10 maps to the bike's 0–100 scale at ×10. Point efforts get a ±5 window (8/10 → 75–85); explicit ranges pass through (warm-up 3–4 → 30–40). The Sprint's cadence is open-ended (100–110+). Resistance is still the manual knob.
-- **Ride overlay:** phase title/kind, phase + total timers, phase progress, target meters with live markers, and feedback in text and icon: ✓ On target, ↑ Pedal faster / ↓ Ease off, ↑ Knob up / ↓ Knob down. It also shows the focus line and the next phase.
+- **Ride cockpit:** the four hero metrics — cadence, resistance, heart rate, phase time — fill the top of the ride view. The header shows the program summary, current phase, workout remaining, and Pause/Stop. Feedback sits under cadence and resistance: **green** when on target, or **amber and blinking** when out of range (↑ Pedal faster / ↓ Ease off, ↑ Knob up / ↓ Knob down). The focus line and next phase sit below; the old target meter tracks are gone. Power, speed, distance, and calories are equal secondary stats at the bottom.
 - **Auto-pause with the bike:** the program clock freezes 3 seconds after activity stops (bike idle or disconnected) and resumes automatically when pedaling returns. Manual Pause stays paused until Resume or Stop. The clock also keeps running while you switch tabs.
 - **Finish:** a completion card with the program time plus session distance and calories. Done returns to Programs. No audio in this build; RPM-synced music is a separate future feature.
 
@@ -168,7 +170,7 @@ For quick testing, append `?programSpeed=30` to scale the program clock (countdo
 
 ### Heart-rate profile
 
-The metrics view has an age setting. Max heart rate uses **MHR = 220 − age**, stored locally, and the five zones use the standard 50/60/70/80/90% bands. The age drives the zone readout and the ride palette.
+The metrics view has an age setting. Max heart rate uses **MHR = 220 − age**, stored locally, and the five zones use the standard 50/60/70/80/90% bands. The age drives the zone readout, the cockpit heart-rate tile, and the ride palette.
 
 ### Simulation mode
 

@@ -215,56 +215,59 @@
         </article>
       </section>
 
-      <section class="program-banner" id="program-banner" hidden aria-label="Program progress">
-        <span class="program-banner-program" id="program-banner-program"></span>
-        <div class="program-banner-main">
-          <span class="program-kind" id="program-kind">Interval</span>
-          <span class="program-phase-title" id="program-phase-title">Warm-Up</span>
-          <span class="program-timer" id="program-timer">0:00</span>
-        </div>
-        <div class="program-progress" aria-hidden="true"><div class="program-progress-fill" id="program-progress"></div></div>
-        <div class="program-banner-sub">
-          <span class="program-state-note" id="program-state-note"></span>
-          <span class="program-total" id="program-total">10:00 left</span>
-          <span class="program-controls">
-            <button class="program-button" id="program-pause" type="button">Pause</button>
-            <button class="program-button" id="program-stop" type="button">Stop</button>
-          </span>
-        </div>
-      </section>
+      <section class="ride-cockpit" id="ride-cockpit" hidden aria-label="Ride metrics">
+        <header class="cockpit-head">
+          <div class="cockpit-heading">
+            <p class="cockpit-program" id="cockpit-program"></p>
+            <p class="cockpit-phase" id="cockpit-phase"></p>
+            <p class="cockpit-state-note" id="cockpit-state-note" hidden></p>
+          </div>
+          <div class="cockpit-controls" id="cockpit-controls" hidden>
+            <button class="cockpit-button" id="program-pause" type="button">Pause</button>
+            <button class="cockpit-button" id="program-stop" type="button">Stop</button>
+          </div>
+        </header>
 
-      <section class="program-targets" id="program-targets" hidden aria-label="Target guidance">
-        <div class="target-row">
-          <div class="target-head">
-            <span class="target-label">Cadence</span>
-            <span class="target-range" id="program-cadence-target">—</span>
-          </div>
-          <div class="target-track" aria-hidden="true">
-            <div class="target-band" id="program-cadence-band"></div>
-            <div class="target-marker" id="program-cadence-marker"></div>
-          </div>
-          <div class="target-foot">
-            <span class="target-value" id="program-cadence-value">—</span>
-            <span class="target-feedback" id="program-cadence-feedback"></span>
-          </div>
+        <div class="cockpit-metrics">
+          <article class="cockpit-metric" id="cockpit-cadence" data-state="">
+            <h2 class="cockpit-label">Cadence</h2>
+            <p class="cockpit-value">
+              <span id="cockpit-cadence-value">—</span><span class="cockpit-unit">rpm</span>
+            </p>
+            <p class="cockpit-goal" id="cockpit-cadence-goal"></p>
+            <p class="cockpit-feedback" id="cockpit-cadence-feedback"></p>
+          </article>
+
+          <article class="cockpit-metric" id="cockpit-resistance" data-state="">
+            <h2 class="cockpit-label">Resistance</h2>
+            <p class="cockpit-value">
+              <span id="cockpit-resistance-value">—</span><span class="cockpit-unit">/100</span>
+            </p>
+            <p class="cockpit-goal" id="cockpit-resistance-goal"></p>
+            <p class="cockpit-feedback" id="cockpit-resistance-feedback"></p>
+          </article>
+
+          <article class="cockpit-metric" id="cockpit-hr">
+            <h2 class="cockpit-label">Heart rate</h2>
+            <p class="cockpit-value">
+              <span id="cockpit-hr-value">—</span><span class="cockpit-unit">bpm</span>
+            </p>
+            <p class="cockpit-zone">
+              <span class="cockpit-zone-dot" id="cockpit-hr-dot"></span>
+              <span id="cockpit-hr-zone">No heart rate</span>
+            </p>
+          </article>
+
+          <article class="cockpit-metric" id="cockpit-time">
+            <h2 class="cockpit-label" id="cockpit-time-label">Elapsed</h2>
+            <p class="cockpit-value"><span id="cockpit-time-value">—</span></p>
+            <p class="cockpit-time-sub" id="cockpit-time-sub"></p>
+          </article>
         </div>
-        <div class="target-row">
-          <div class="target-head">
-            <span class="target-label">Resistance</span>
-            <span class="target-range" id="program-resistance-target">—</span>
-          </div>
-          <div class="target-track" aria-hidden="true">
-            <div class="target-band" id="program-resistance-band"></div>
-            <div class="target-marker" id="program-resistance-marker"></div>
-          </div>
-          <div class="target-foot">
-            <span class="target-value" id="program-resistance-value">—</span>
-            <span class="target-feedback" id="program-resistance-feedback"></span>
-          </div>
-        </div>
-        <div class="program-target-copy">
-          <p class="program-focus" id="program-focus"></p>
-          <p class="program-next" id="program-next"></p>
+
+        <div class="cockpit-footer">
+          <p class="cockpit-focus" id="program-focus"></p>
+          <p class="cockpit-next" id="program-next"></p>
         </div>
       </section>
 
@@ -276,27 +279,21 @@
 
       <section class="ride-hud" id="ride-hud" hidden aria-label="Ride telemetry">
         <div class="ride-hud-inner">
-          <div class="ride-power">
+          <div class="ride-metric">
             <span class="ride-label">Power</span>
-            <span class="ride-power-value"><span id="ride-power">—</span><span class="unit">W</span></span>
+            <span class="ride-value"><span id="ride-power">—</span><span class="unit">W</span></span>
           </div>
-          <div class="ride-metrics">
-            <div class="ride-metric">
-              <span class="ride-label">Cadence</span>
-              <span class="ride-value"><span id="ride-cadence">—</span><span class="unit">rpm</span></span>
-            </div>
-            <div class="ride-metric">
-              <span class="ride-label">Speed</span>
-              <span class="ride-value"><span id="ride-speed">—</span><span class="unit">km/h</span></span>
-            </div>
-            <div class="ride-metric">
-              <span class="ride-label">Distance</span>
-              <span class="ride-value"><span id="ride-distance">—</span><span class="unit" id="ride-distance-unit">m</span></span>
-            </div>
-            <div class="ride-metric">
-              <span class="ride-label">Elapsed</span>
-              <span class="ride-value" id="ride-elapsed">—</span>
-            </div>
+          <div class="ride-metric">
+            <span class="ride-label">Speed</span>
+            <span class="ride-value"><span id="ride-speed">—</span><span class="unit">km/h</span></span>
+          </div>
+          <div class="ride-metric">
+            <span class="ride-label">Distance</span>
+            <span class="ride-value"><span id="ride-distance">—</span><span class="unit" id="ride-distance-unit">m</span></span>
+          </div>
+          <div class="ride-metric">
+            <span class="ride-label">Calories</span>
+            <span class="ride-value"><span id="ride-calories">—</span><span class="unit">kcal</span></span>
           </div>
         </div>
       </section>
