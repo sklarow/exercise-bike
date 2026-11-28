@@ -100,7 +100,9 @@ export interface Elements {
   programsStop: HTMLButtonElement;
   programsRide: HTMLButtonElement;
 
-  ridePhase: HTMLElement;
+  ridePhaseTop: HTMLElement;
+  ridePhaseName: HTMLElement;
+  ridePhaseCountdown: HTMLElement;
   rideControls: HTMLElement;
   rideCadenceTile: HTMLElement;
   rideCadenceValue: HTMLElement;
@@ -113,7 +115,6 @@ export interface Elements {
   rideHrDot: HTMLElement;
   rideTimeLabel: HTMLElement;
   rideTimeValue: HTMLElement;
-  rideTimeSub: HTMLElement;
   programPause: HTMLButtonElement;
   programStop: HTMLButtonElement;
 
@@ -126,6 +127,9 @@ export interface Elements {
   programFinishTitle: HTMLElement;
   programFinishStats: HTMLElement;
   programFinishDone: HTMLButtonElement;
+  stopConfirm: HTMLElement;
+  stopConfirmCancel: HTMLButtonElement;
+  stopConfirmAccept: HTMLButtonElement;
   programLive: HTMLElement;
 }
 
@@ -200,7 +204,9 @@ export function getElements(): Elements {
     programsStop: byId<HTMLButtonElement>('programs-stop'),
     programsRide: byId<HTMLButtonElement>('programs-ride'),
 
-    ridePhase: byId('ride-phase'),
+    ridePhaseTop: byId('ride-phase-top'),
+    ridePhaseName: byId('ride-phase-name'),
+    ridePhaseCountdown: byId('ride-phase-countdown'),
     rideControls: byId('ride-controls'),
     rideCadenceTile: byId('ride-cadence-tile'),
     rideCadenceValue: byId('ride-cadence-value'),
@@ -213,7 +219,6 @@ export function getElements(): Elements {
     rideHrDot: byId('ride-hr-dot'),
     rideTimeLabel: byId('ride-time-label'),
     rideTimeValue: byId('ride-time-value'),
-    rideTimeSub: byId('ride-time-sub'),
     programPause: byId<HTMLButtonElement>('program-pause'),
     programStop: byId<HTMLButtonElement>('program-stop'),
 
@@ -226,6 +231,9 @@ export function getElements(): Elements {
     programFinishTitle: byId('program-finish-title'),
     programFinishStats: byId('program-finish-stats'),
     programFinishDone: byId<HTMLButtonElement>('program-finish-done'),
+    stopConfirm: byId('stop-confirm'),
+    stopConfirmCancel: byId<HTMLButtonElement>('stop-confirm-cancel'),
+    stopConfirmAccept: byId<HTMLButtonElement>('stop-confirm-accept'),
     programLive: byId('program-live'),
   };
 }
@@ -528,8 +536,14 @@ function renderRideDashboard(
   const phase = position?.phase;
   const paused = status === 'auto-paused' || status === 'manual-paused';
 
-  els.ridePhase.textContent =
-    status === 'finished' ? 'Program complete' : phase ? phase.title : 'Free ride';
+  const showTopPhase = active && position !== null && status !== 'arming' && status !== 'finished';
+  els.ridePhaseTop.hidden = !showTopPhase;
+  if (showTopPhase && position) {
+    els.ridePhaseName.textContent = position.phase.title;
+    els.ridePhaseCountdown.textContent = formatDuration(
+      Math.max(0, Math.ceil(position.phaseRemaining)),
+    );
+  }
 
   const showControls = active && status !== 'arming' && status !== 'finished';
   els.rideControls.hidden = !showControls;
@@ -569,28 +583,28 @@ function renderRideDashboard(
   const maxHr = maxHeartRate(loadAge());
   if (heartRate === undefined || !Number.isFinite(heartRate)) {
     setValue(els.rideHrValue, '—');
+    els.rideHrValue.style.color = '';
     els.rideHrZone.textContent = 'No heart rate';
     els.rideHrDot.style.background = 'var(--ink-muted)';
   } else {
     setValue(els.rideHrValue, integer(heartRate));
     const zone = heartRateZone(heartRate, maxHr);
+    const zoneColor = heartRateZoneColor(heartRate, maxHr);
     els.rideHrZone.textContent = zone === 0 ? 'Below zone 1' : `Zone ${zone}`;
-    els.rideHrDot.style.background = heartRateZoneColor(heartRate, maxHr);
+    els.rideHrValue.style.color = zoneColor;
+    els.rideHrDot.style.background = zoneColor;
   }
 
   if (active && position) {
-    els.rideTimeLabel.textContent = 'Phase left';
-    setValue(els.rideTimeValue, formatDuration(Math.max(0, Math.ceil(position.phaseRemaining))));
-    els.rideTimeSub.textContent = `${formatDuration(Math.max(0, Math.ceil(position.totalRemaining)))} total`;
+    els.rideTimeLabel.textContent = 'Program left';
+    setValue(els.rideTimeValue, formatDuration(Math.max(0, Math.ceil(position.totalRemaining))));
   } else if (status === 'finished') {
     els.rideTimeLabel.textContent = 'Complete';
     setValue(els.rideTimeValue, '0:00');
-    els.rideTimeSub.textContent = `${formatDuration(programView?.total ?? 0)} done`;
   } else {
     els.rideTimeLabel.textContent = 'Elapsed';
     const elapsed = state.bike?.elapsedTime;
     setValue(els.rideTimeValue, elapsed === undefined ? '—' : formatDuration(elapsed));
-    els.rideTimeSub.textContent = '';
   }
 }
 
@@ -615,6 +629,7 @@ function renderProgram(els: Elements, state: ViewState): void {
 
   if (active && programView) fillProgramsSummary(els, programView);
   if (riding) renderRideDashboard(els, state, programView, active);
+  else els.ridePhaseTop.hidden = true;
 
   if (!programView || !active) {
     lastAnnouncedPhase = '';

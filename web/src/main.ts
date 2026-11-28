@@ -214,7 +214,12 @@ els.menuToggle.addEventListener('click', () => {
 els.menuClose.addEventListener('click', () => setMenuOpen(false));
 els.menuBackdrop.addEventListener('click', () => setMenuOpen(false));
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !els.menuPanel.hidden) setMenuOpen(false);
+  if (event.key !== 'Escape') return;
+  if (!els.stopConfirm.hidden) {
+    closeStopConfirm();
+    return;
+  }
+  if (!els.menuPanel.hidden) setMenuOpen(false);
 });
 
 for (const tab of els.viewTabs) {
@@ -240,16 +245,50 @@ function startProgram(program: WorkoutProgram): void {
   setMode('ride');
 }
 
+let stopTrigger: HTMLElement | undefined;
+
+function openStopConfirm(trigger: HTMLElement): void {
+  const status = view.program?.status;
+  if (!status || status === 'idle' || status === 'finished') {
+    programPlayer.stop();
+    return;
+  }
+  stopTrigger = trigger;
+  els.stopConfirm.hidden = false;
+  els.stopConfirmCancel.focus();
+}
+
+function closeStopConfirm(refocus = true): void {
+  if (els.stopConfirm.hidden) return;
+  els.stopConfirm.hidden = true;
+  const trigger = stopTrigger;
+  stopTrigger = undefined;
+  if (!refocus) return;
+  if (trigger && trigger.offsetParent !== null) trigger.focus();
+  else els.menuToggle.focus();
+}
+
+function confirmStopProgram(): void {
+  closeStopConfirm(false);
+  programPlayer.stop();
+  els.menuToggle.focus();
+}
+
 els.programStart.addEventListener('click', () => startProgram(CADENCE_HIIT));
 els.programPause.addEventListener('click', toggleProgramPause);
 els.programsPause.addEventListener('click', toggleProgramPause);
-els.programStop.addEventListener('click', () => programPlayer.stop());
-els.programsStop.addEventListener('click', () => programPlayer.stop());
+els.programStop.addEventListener('click', () => openStopConfirm(els.programStop));
+els.programsStop.addEventListener('click', () => openStopConfirm(els.programsStop));
 els.programsRide.addEventListener('click', () => setMode('ride'));
 els.programCountdownCancel.addEventListener('click', () => programPlayer.stop());
 els.programFinishDone.addEventListener('click', () => {
   programPlayer.done();
   setMode('programs');
+});
+els.stopConfirmCancel.addEventListener('click', () => closeStopConfirm());
+els.stopConfirmAccept.addEventListener('click', confirmStopProgram);
+els.stopConfirm.addEventListener('click', (event) => {
+  if (event.target === els.stopConfirm) closeStopConfirm();
 });
 
 els.themeToggle.addEventListener('click', () => {
