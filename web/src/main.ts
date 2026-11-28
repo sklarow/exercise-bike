@@ -2,6 +2,8 @@ import './styles.css';
 
 import { mergeBikeState, type BikeState } from '../../src/ftms';
 import { connectBike, isWebBluetoothSupported, type BikeConnection } from './ble';
+import { createMockController, type MockController } from './mock';
+import { createTunnel, type TunnelHandle } from './tunnel';
 import {
   getElements,
   hasSavedDevice,
@@ -11,6 +13,7 @@ import {
   setConnectButton,
   toggleTheme,
   updateThemeButtonLabel,
+  type ViewMode,
   type ViewState,
 } from './ui';
 
@@ -20,13 +23,23 @@ const els = getElements();
 initTheme();
 updateThemeButtonLabel(els.themeToggle);
 
+const tunnelCanvas = document.getElementById('tunnel');
+const tunnel: TunnelHandle | undefined =
+  tunnelCanvas instanceof HTMLCanvasElement ? createTunnel(tunnelCanvas) : undefined;
+
 const supported = isWebBluetoothSupported();
+const params = new URLSearchParams(window.location.search);
+const mockEnabled = params.get('mock') === '1' || params.get('demo') === '1';
+
 let connection: BikeConnection | undefined;
 let bikeState: BikeState | undefined;
 let wakeLock: WakeLockSentinel | undefined;
+let mock: MockController | undefined;
+let simulating = false;
 let view: ViewState = {
   connection: 'disconnected',
   activity: 'unknown',
+  mode: 'metrics',
   unsupported: !supported,
 };
 
@@ -43,6 +56,21 @@ function refresh(): void {
 function update(patch: Partial<ViewState>): void {
   view = { ...view, ...patch };
   refresh();
+}
+
+function feedTunnel(): void {
+  tunnel?.setMotion(bikeState?.instantaneousSpeed ?? 0, bikeState?.instantaneousCadence ?? 0);
+}
+
+function setMode(mode: ViewMode): void {
+  if (view.mode === mode) return;
+  update({ mode });
+  if (mode === 'ride') {
+    feedTunnel();
+    tunnel?.start();
+  } else {
+    tunnel?.stop();
+  }
 }
 
 async function acquireWakeLock(): Promise<void> {
@@ -68,6 +96,7 @@ async function connect(): Promise<void> {
         onData: (data) => {
           bikeState = mergeBikeState(bikeState, data);
           update({ bike: bikeState });
+          feedTunnel();
         },
         onTrainingStatus: (status) => {
           update({ activity: status.code === 0x01 ? 'idle' : 'riding' });
@@ -76,6 +105,7 @@ async function connect(): Promise<void> {
         onDisconnect: () => {
           if (!connection) return;
           connection = undefined;
+          tunnel?.setMotion(0, 0);
           void releaseWakeLock();
           update({ connection: 'disconnected', activity: 'unknown' });
         },
@@ -96,13 +126,31 @@ function disconnect(): void {
   const current = connection;
   connection = undefined;
   current?.close();
+  tunnel?.setMotion(0, 0);
   void releaseWakeLock();
   update({ connection: 'disconnected', activity: 'unknown' });
 }
 
+function stopSimulation(): void {
+  if (!simulating) return;
+  simulating = false;
+  mock?.stop();
+  bikeState = undefined;
+  update({ simulated: false, connection: 'disconnected', activity: 'unknown', bike: undefined });
+}
+
 els.connectButton.addEventListener('click', () => {
+  if (simulating) {
+    stopSimulation();
+    void connect();
+    return;
+  }
   if (view.connection === 'connected') disconnect();
   else void connect();
+});
+
+els.viewToggle.addEventListener('click', () => {
+  setMode(view.mode === 'ride' ? 'metrics' : 'ride');
 });
 
 els.themeToggle.addEventListener('click', () => {
@@ -111,9 +159,23 @@ els.themeToggle.addEventListener('click', () => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && view.connection === 'connected' && !wakeLock) {
-    void acquireWakeLock();
+  if (document.visibilityState === 'hidden') {
+    tunnel?.stop();
+    return;
   }
+  if (view.mode === 'ride') tunnel?.start();
+  if (view.connection === 'connected' && !wakeLock) void acquireWakeLock();
 });
 
 refresh();
+
+if (mockEnabled) {
+  mock = createMockController((sample) => {
+    if (!simulating) return;
+    bikeState = mergeBikeState(bikeState, sample.data);
+    update({ bike: bikeState, activity: sample.activity });
+    feedTunnel();
+  });
+  simulating = true;
+  update({ simulated: true, connection: 'connected', activity: 'riding' });
+}

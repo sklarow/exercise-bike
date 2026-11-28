@@ -142,6 +142,16 @@ npm run web:preview  # serve the production build locally
 
 What it shows: **Power** as the hero figure, then Cadence, Speed, Resistance (with a meter), Elapsed, Distance, and Calories. A status chip flips to **Idle** when the bike auto-pauses, so frozen totals aren't mistaken for a bug. It reconnects without the device chooser after the first grant, and keeps the screen awake while connected.
 
+### Ride view
+
+The **Ride** toggle switches to a full-screen neon tunnel driven by the bike: ring and particle travel follows speed, while the core pulse and slow rotation follow cadence. A minimal HUD overlays power, cadence, speed, and elapsed. Motion respects `prefers-reduced-motion`.
+
+Roadmap: when the Polar H9 arrives, the tunnel will adopt a five-zone heart-rate palette (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and beat faster as heart rate rises.
+
+### Simulation mode
+
+Append `?mock=1` to the URL to open a simulation panel with sliders for cadence, power, resistance, and heart rate, plus idle and auto-vary modes. It feeds the same state as live BLE data, so every view — including the tunnel — can be exercised without a workout. The connection chip reads **Simulated**; tapping Connect stops the simulation and connects the real bike.
+
 Requirements and notes:
 
 - Chrome or Edge on Android (or desktop). Web Bluetooth is **not** available in Safari, Firefox, or any iOS browser.
@@ -193,6 +203,8 @@ web/
   src/
     main.ts      dashboard bootstrap and state
     ble.ts       Web Bluetooth connect + notifications
+    tunnel.ts    neon ride-view renderer
+    mock.ts      ?mock=1 simulation panel
     ui.ts        tile rendering and theme
     styles.css   palette and layout
   public/        favicon

@@ -2,14 +2,17 @@ import { formatDuration, type BikeState } from '../../src/ftms';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
 export type ActivityState = 'unknown' | 'idle' | 'riding';
+export type ViewMode = 'metrics' | 'ride';
 
 export interface ViewState {
   connection: ConnectionState;
   activity: ActivityState;
+  mode: ViewMode;
   bike?: BikeState;
   battery?: number;
   error?: string;
   unsupported?: boolean;
+  simulated?: boolean;
 }
 
 export interface Elements {
@@ -20,7 +23,14 @@ export interface Elements {
   activityText: HTMLElement;
   battery: HTMLElement;
   connectButton: HTMLButtonElement;
+  viewToggle: HTMLButtonElement;
   themeToggle: HTMLButtonElement;
+  metricsView: HTMLElement;
+  rideHud: HTMLElement;
+  ridePower: HTMLElement;
+  rideCadence: HTMLElement;
+  rideSpeed: HTMLElement;
+  rideElapsed: HTMLElement;
   hint: HTMLElement;
   power: HTMLElement;
   cadence: HTMLElement;
@@ -49,7 +59,14 @@ export function getElements(): Elements {
     activityText: byId('activity-text'),
     battery: byId('battery'),
     connectButton: byId<HTMLButtonElement>('connect-button'),
+    viewToggle: byId<HTMLButtonElement>('view-toggle'),
     themeToggle: byId<HTMLButtonElement>('theme-toggle'),
+    metricsView: byId('metrics-view'),
+    rideHud: byId('ride-hud'),
+    ridePower: byId('ride-power'),
+    rideCadence: byId('ride-cadence'),
+    rideSpeed: byId('ride-speed'),
+    rideElapsed: byId('ride-elapsed'),
     hint: byId('hint'),
     power: byId('power-value'),
     cadence: byId('cadence-value'),
@@ -81,14 +98,17 @@ function setValue(element: HTMLElement, text: string): void {
 export function render(els: Elements, state: ViewState): void {
   const bike = state.bike;
   els.app.dataset.connection = state.connection;
+  applyMode(els, state.mode);
 
-  const connectionLabel =
-    state.connection === 'connected'
+  const simulated = state.simulated === true;
+  const connectionLabel = simulated
+    ? 'Simulated'
+    : state.connection === 'connected'
       ? 'Connected'
       : state.connection === 'connecting'
         ? 'Connecting…'
         : 'Disconnected';
-  els.connectionChip.dataset.state = state.connection;
+  els.connectionChip.dataset.state = simulated ? 'simulated' : state.connection;
   els.connectionText.textContent = connectionLabel;
 
   const showActivity = state.connection === 'connected' && state.activity !== 'unknown';
@@ -126,12 +146,34 @@ export function render(els: Elements, state: ViewState): void {
   }
 
   setValue(els.calories, integer(bike?.totalEnergy));
+
+  setValue(els.ridePower, integer(bike?.instantaneousPower));
+  setValue(els.rideCadence, integer(bike?.instantaneousCadence));
+  setValue(els.rideSpeed, oneDecimal(bike?.instantaneousSpeed));
+  setValue(els.rideElapsed, bike?.elapsedTime === undefined ? '—' : formatDuration(bike.elapsedTime));
+}
+
+export function applyMode(els: Elements, mode: ViewMode): void {
+  const riding = mode === 'ride';
+  els.app.dataset.mode = mode;
+  els.metricsView.hidden = riding;
+  els.rideHud.hidden = !riding;
+  els.viewToggle.textContent = riding ? 'Metrics' : 'Ride';
+  els.viewToggle.setAttribute('aria-pressed', String(riding));
+  els.viewToggle.title = riding ? 'Switch to metrics view' : 'Switch to ride view';
+  document.body.classList.toggle('riding', riding);
 }
 
 export function setConnectButton(els: Elements, state: ViewState): void {
   if (state.unsupported) {
     els.connectButton.textContent = 'Unavailable';
     els.connectButton.disabled = true;
+    return;
+  }
+
+  if (state.simulated) {
+    els.connectButton.textContent = 'Connect';
+    els.connectButton.disabled = false;
     return;
   }
 
@@ -154,7 +196,9 @@ export function hasSavedDevice(): boolean {
 export function renderHint(els: Elements, state: ViewState): void {
   let text = '';
 
-  if (state.unsupported) {
+  if (state.simulated) {
+    text = 'Simulated inputs — adjust the values in the Sim panel.';
+  } else if (state.unsupported) {
     text =
       'Web Bluetooth is not available in this browser. Open this page in Chrome on Android, or Chrome/Edge on a computer, over HTTPS.';
   } else if (state.error) {
