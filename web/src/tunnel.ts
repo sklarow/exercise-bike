@@ -7,8 +7,11 @@
  * elevation, and the camera walks the track by `position`.
  */
 
+import { heartRateIntensity, heartRateZoneColor } from '../../src/hr-zones';
+
 export interface TunnelHandle {
   setMotion(speedKmh: number, cadenceRpm: number, distanceM?: number): void;
+  setHeartRate(bpm: number | undefined, maxHr: number): void;
   start(): void;
   stop(): void;
   destroy(): void;
@@ -174,7 +177,12 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
   let displayCadence = 0;
   let displayDistance = 0;
   let position = 0;
-  let pedalPhase = 0;
+  let heartRate = 0;
+  let maxHr = 0;
+  let hasHeartRate = false;
+  let heartPhase = 0;
+  let zonePrimary = COLORS.edgeLeft;
+  let zoneSecondary = COLORS.edgeRight;
   let pulse = 1;
   let sceneTime = 0;
 
@@ -407,6 +415,7 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
     );
 
     // Two edge lines define the road; the poles carry the neon.
+    ctx.globalAlpha = pulse;
     polygon(
       x1 - w1 - r1,
       y1,
@@ -416,7 +425,7 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
       y2,
       x2 - w2 - r2,
       y2,
-      COLORS.edgeLeft,
+      zonePrimary,
     );
     polygon(
       x1 + w1,
@@ -427,14 +436,15 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
       y2,
       x2 + w2,
       y2,
-      COLORS.edgeRight,
+      zoneSecondary,
     );
+    ctx.globalAlpha = 1;
 
     if (milestone) {
       drawMilestone(x1, y1, w1, r1, milestone);
     } else if (segment.index % 6 === 0) {
-      drawPost(x1 - w1 - r1 * 2.5, y1, w1 * 0.45, COLORS.postLeft);
-      drawPost(x1 + w1 + r1 * 2.5, y1, w1 * 0.45, COLORS.postRight);
+      drawPost(x1 - w1 - r1 * 2.5, y1, w1 * 0.45, zonePrimary);
+      drawPost(x1 + w1 + r1 * 2.5, y1, w1 * 0.45, zoneSecondary);
     }
   }
 
@@ -529,8 +539,13 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
     }
     position = (displayDistance * UNITS_PER_METER) % trackLength;
 
-    pedalPhase = (pedalPhase + (Math.max(0, displayCadence) / 60) * dt) % 1;
-    pulse = 0.7 + 0.3 * Math.cos(pedalPhase * Math.PI * 2);
+    const intensity = hasHeartRate ? heartRateIntensity(heartRate, maxHr) : 0;
+    const beatSource = hasHeartRate ? heartRate : Math.max(0, displayCadence);
+    heartPhase = (heartPhase + (Math.max(0, beatSource) / 60) * dt) % 1;
+    const beat = 0.5 + 0.5 * Math.cos(heartPhase * Math.PI * 2);
+    const amount = hasHeartRate ? 0.08 + 0.2 * intensity : 0.04;
+    pulse = 1 - amount + amount * beat;
+
     sceneTime += dt;
   }
 
@@ -568,6 +583,19 @@ export function createTunnel(canvas: HTMLCanvasElement): TunnelHandle {
         hasDistance = true;
       } else {
         hasDistance = false;
+      }
+    },
+    setHeartRate(bpm, maxHeartRate) {
+      if (bpm !== undefined && Number.isFinite(bpm) && maxHeartRate > 0) {
+        hasHeartRate = true;
+        heartRate = bpm;
+        maxHr = maxHeartRate;
+        zonePrimary = heartRateZoneColor(bpm, maxHeartRate);
+        zoneSecondary = heartRateZoneColor(bpm + 12, maxHeartRate);
+      } else {
+        hasHeartRate = false;
+        zonePrimary = COLORS.edgeLeft;
+        zoneSecondary = COLORS.edgeRight;
       }
     },
     start() {

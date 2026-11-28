@@ -56,3 +56,36 @@ export function zoneColor(zone: number): string {
   if (zone < 1 || zone > 5) return '#898781';
   return HEART_RATE_ZONE_COLORS[zone - 1];
 }
+
+/** 0 at 50% of max HR, 1 at 100%. Used for colour and pulse intensity. */
+export function heartRateIntensity(bpm: number, maxHr: number): number {
+  if (!Number.isFinite(bpm) || !Number.isFinite(maxHr) || maxHr <= 0) return 0;
+  return Math.min(1, Math.max(0, (bpm / maxHr - 0.5) / 0.5));
+}
+
+function channel(value: number): string {
+  return Math.round(Math.min(255, Math.max(0, value)))
+    .toString(16)
+    .padStart(2, '0');
+}
+
+export function mixHex(a: string, b: string, t: number): string {
+  const clamped = Math.min(1, Math.max(0, t));
+  const ar = parseInt(a.slice(1, 3), 16);
+  const ag = parseInt(a.slice(3, 5), 16);
+  const ab = parseInt(a.slice(5, 7), 16);
+  const br = parseInt(b.slice(1, 3), 16);
+  const bg = parseInt(b.slice(3, 5), 16);
+  const bb = parseInt(b.slice(5, 7), 16);
+  return `#${channel(ar + (br - ar) * clamped)}${channel(ag + (bg - ag) * clamped)}${channel(
+    ab + (bb - ab) * clamped,
+  )}`;
+}
+
+/** Continuous colour through the five zone colours, from 50% to 100% of MHR. */
+export function heartRateZoneColor(bpm: number, maxHr: number): string {
+  const position = heartRateIntensity(bpm, maxHr) * (HEART_RATE_ZONE_COLORS.length - 1);
+  const low = Math.floor(position);
+  const high = Math.min(HEART_RATE_ZONE_COLORS.length - 1, low + 1);
+  return mixHex(HEART_RATE_ZONE_COLORS[low], HEART_RATE_ZONE_COLORS[high], position - low);
+}

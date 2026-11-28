@@ -10,6 +10,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
+import { heartRateIntensity, heartRateZoneColor } from '../../src/hr-zones';
 import type { TunnelHandle } from './tunnel';
 
 const TRACK_LENGTH = 30000; // metres per loop
@@ -105,11 +106,10 @@ function buildRoadGeometry(): {
 
 function buildPoles(): THREE.InstancedMesh {
   const geometry = new THREE.CylinderGeometry(0.06, 0.06, 2.6, 5);
-  const material = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const material = new THREE.MeshBasicMaterial({ color: 0x2a9ec0, toneMapped: false });
   const slots = (Math.floor((TRACK_LENGTH + EXTENSION) / POLE_INTERVAL) + 1) * 2;
   const mesh = new THREE.InstancedMesh(geometry, material, slots);
   const matrix = new THREE.Matrix4();
-  const color = new THREE.Color();
   let index = 0;
 
   for (let z = 0; z <= TRACK_LENGTH + EXTENSION; z += POLE_INTERVAL) {
@@ -121,15 +121,12 @@ function buildPoles(): THREE.InstancedMesh {
       const pz = z + normal.z * (ROAD_HALF_WIDTH + 0.45) * side;
       matrix.makeTranslation(px, y + 1.3, pz);
       mesh.setMatrixAt(index, matrix);
-      color.set(side < 0 ? 0x2a9ec0 : 0xb03a95);
-      mesh.setColorAt(index, color);
       index += 1;
     }
   }
 
   mesh.count = index;
   mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   return mesh;
 }
 
@@ -251,57 +248,58 @@ export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
       new THREE.MeshBasicMaterial({ color: 0x141d33, side: THREE.DoubleSide }),
     ),
   );
-  scene.add(
-    new THREE.Mesh(
-      road.leftEdge,
-      new THREE.MeshBasicMaterial({ color: 0x3fdcff, side: THREE.DoubleSide, toneMapped: false }),
-    ),
-  );
-  scene.add(
-    new THREE.Mesh(
-      road.rightEdge,
-      new THREE.MeshBasicMaterial({ color: 0xff4fd8, side: THREE.DoubleSide, toneMapped: false }),
-    ),
-  );
-  scene.add(buildPoles());
+  const leftEdgeMaterial = new THREE.MeshBasicMaterial({
+    color: 0x3fdcff,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const rightEdgeMaterial = new THREE.MeshBasicMaterial({
+    color: 0xff4fd8,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  scene.add(new THREE.Mesh(road.leftEdge, leftEdgeMaterial));
+  scene.add(new THREE.Mesh(road.rightEdge, rightEdgeMaterial));
+
+  const poles = buildPoles();
+  scene.add(poles);
+  const poleMaterial = poles.material as THREE.MeshBasicMaterial;
 
   const milestones = buildMilestones();
   scene.add(milestones.poles);
   for (const sign of milestones.signs) scene.add(sign);
 
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(400, 24, 12),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      uniforms: {
-        topColor: { value: new THREE.Color(0x02030a) },
-        horizonColor: { value: new THREE.Color(0x1b3a6b) },
-        groundColor: { value: new THREE.Color(0x03050a) },
-      },
-      vertexShader: `
-        varying vec3 vPosition;
-        void main() {
-          vPosition = position;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        varying vec3 vPosition;
-        uniform vec3 topColor;
-        uniform vec3 horizonColor;
-        uniform vec3 groundColor;
-        void main() {
-          float h = normalize(vPosition).y;
-          vec3 sky = mix(horizonColor, topColor, smoothstep(0.0, 0.45, h));
-          vec3 color = mix(groundColor, sky, smoothstep(-0.04, 0.02, h));
-          float glow = exp(-pow(h / 0.07, 2.0)) * 0.22 * step(0.0, h);
-          color += vec3(0.06, 0.18, 0.4) * glow;
-          gl_FragColor = vec4(color, 1.0);
-        }
-      `,
-    }),
-  );
+  const skyMaterial = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      topColor: { value: new THREE.Color(0x02030a) },
+      horizonColor: { value: new THREE.Color(0x1b3a6b) },
+      groundColor: { value: new THREE.Color(0x03050a) },
+    },
+    vertexShader: `
+      varying vec3 vPosition;
+      void main() {
+        vPosition = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vPosition;
+      uniform vec3 topColor;
+      uniform vec3 horizonColor;
+      uniform vec3 groundColor;
+      void main() {
+        float h = normalize(vPosition).y;
+        vec3 sky = mix(horizonColor, topColor, smoothstep(0.0, 0.45, h));
+        vec3 color = mix(groundColor, sky, smoothstep(-0.04, 0.02, h));
+        float glow = exp(-pow(h / 0.07, 2.0)) * 0.22 * step(0.0, h);
+        color += horizonColor * glow * 1.4;
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), skyMaterial);
   sky.frustumCulled = false;
 
   const stars = buildStars();
@@ -321,6 +319,10 @@ export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
   let displaySpeed = 0;
   let displayCadence = 0;
   let displayDistance = 0;
+  let heartRate = 0;
+  let maxHr = 0;
+  let hasHeartRate = false;
+  let heartPhase = 0;
 
   let running = false;
   let raf = 0;
@@ -367,6 +369,13 @@ export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
       displayDistance += (Math.max(0, displaySpeed) / 3.6) * motionScale * dt;
     }
 
+    const intensity = hasHeartRate ? heartRateIntensity(heartRate, maxHr) : 0;
+    const beatSource = hasHeartRate ? heartRate : Math.max(0, displayCadence);
+    heartPhase = (heartPhase + (Math.max(0, beatSource) / 60) * dt) % 1;
+    const beat = 0.5 + 0.5 * Math.cos(heartPhase * Math.PI * 2);
+    const amount = hasHeartRate ? 0.06 + 0.14 * intensity : 0.03;
+    bloom.strength = 0.7 * (1 - amount + amount * beat);
+
     const z = displayDistance % TRACK_LENGTH;
     const x = pathX(z);
     const y = pathY(z);
@@ -400,6 +409,25 @@ export function createRoad3D(canvas: HTMLCanvasElement): TunnelHandle {
         hasDistance = true;
       } else {
         hasDistance = false;
+      }
+    },
+    setHeartRate(bpm, maxHeartRate) {
+      if (bpm !== undefined && Number.isFinite(bpm) && maxHeartRate > 0) {
+        hasHeartRate = true;
+        heartRate = bpm;
+        maxHr = maxHeartRate;
+        const primary = heartRateZoneColor(bpm, maxHeartRate);
+        const secondary = heartRateZoneColor(bpm + 12, maxHeartRate);
+        leftEdgeMaterial.color.set(primary);
+        rightEdgeMaterial.color.set(secondary);
+        poleMaterial.color.set(primary).multiplyScalar(0.65);
+        skyMaterial.uniforms.horizonColor.value.set(primary).multiplyScalar(0.35);
+      } else {
+        hasHeartRate = false;
+        leftEdgeMaterial.color.set(0x3fdcff);
+        rightEdgeMaterial.color.set(0xff4fd8);
+        poleMaterial.color.set(0x2a9ec0);
+        skyMaterial.uniforms.horizonColor.value.set(0x1b3a6b);
       }
     },
     start() {

@@ -1,8 +1,10 @@
 import './styles.css';
 
 import { mergeBikeState, type BikeState } from '../../src/ftms';
+import { maxHeartRate } from '../../src/hr-zones';
 import { connectBike, isWebBluetoothSupported, type BikeConnection } from './ble';
 import { createMockController, type MockController } from './mock';
+import { loadAge } from './profile';
 import { createTunnel, type TunnelHandle } from './tunnel';
 import {
   getElements,
@@ -77,6 +79,12 @@ function feedTunnel(): void {
     bikeState?.instantaneousCadence ?? 0,
     bikeState?.totalDistance,
   );
+  tunnel?.setHeartRate(bikeState?.heartRate, maxHeartRate(loadAge()));
+}
+
+function resetTunnel(): void {
+  tunnel?.setMotion(0, 0);
+  tunnel?.setHeartRate(undefined, maxHeartRate(loadAge()));
 }
 
 function setMode(mode: ViewMode): void {
@@ -122,7 +130,7 @@ async function connect(): Promise<void> {
         onDisconnect: () => {
           if (!connection) return;
           connection = undefined;
-          tunnel?.setMotion(0, 0);
+          resetTunnel();
           void releaseWakeLock();
           update({ connection: 'disconnected', activity: 'unknown' });
         },
@@ -143,7 +151,7 @@ function disconnect(): void {
   const current = connection;
   connection = undefined;
   current?.close();
-  tunnel?.setMotion(0, 0);
+  resetTunnel();
   void releaseWakeLock();
   update({ connection: 'disconnected', activity: 'unknown' });
 }
@@ -153,6 +161,7 @@ function stopSimulation(): void {
   simulating = false;
   mock?.stop();
   bikeState = undefined;
+  resetTunnel();
   update({ simulated: false, connection: 'disconnected', activity: 'unknown', bike: undefined });
 }
 

@@ -3,9 +3,12 @@ import test from 'node:test';
 
 import {
   clampAge,
+  heartRateIntensity,
   heartRateZone,
+  heartRateZoneColor,
   heartRateZoneRange,
   maxHeartRate,
+  mixHex,
   zoneColor,
 } from './hr-zones';
 
@@ -36,6 +39,16 @@ test('zone ranges are contiguous and inclusive', () => {
   assert.deepEqual(heartRateZoneRange(3, maxHr), [140, 159]);
   assert.deepEqual(heartRateZoneRange(4, maxHr), [160, 179]);
   assert.deepEqual(heartRateZoneRange(5, maxHr), [180, 199]);
+});
+
+test('zone colour runs continuously through the five colours', () => {
+  assert.equal(heartRateZoneColor(100, 200), '#5bc8ff'); // 50%
+  assert.equal(heartRateZoneColor(150, 200), '#ffe14d'); // 75%
+  assert.equal(heartRateZoneColor(200, 200), '#ff4d4d'); // 100%
+  assert.equal(heartRateIntensity(100, 200), 0);
+  assert.equal(heartRateIntensity(150, 200), 0.5);
+  assert.equal(heartRateIntensity(200, 200), 1);
+  assert.equal(mixHex('#000000', '#ffffff', 0.5), '#808080');
 });
 
 test('zone colors follow the five-zone palette', () => {
