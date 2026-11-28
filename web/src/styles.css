@@ -2261,14 +2261,6 @@ body.riding .placeholder {
   text-shadow: 0 0 28px rgba(192, 132, 252, 0.45);
 }
 
-.finish-score-max {
-  align-self: flex-end;
-  margin-bottom: 28px;
-  color: rgba(233, 213, 255, 0.6);
-  font-size: clamp(15px, 2vw, 19px);
-  font-weight: 600;
-}
-
 .finish-grade {
   margin: 0;
   color: #e9d5ff;
@@ -2481,10 +2473,6 @@ body.riding .placeholder {
 
   .finish-score-dial {
     width: 152px;
-  }
-
-  .finish-score-max {
-    margin-bottom: 20px;
   }
 
   .finish-breakdown {
