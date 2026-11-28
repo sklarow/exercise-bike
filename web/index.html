@@ -33,15 +33,6 @@
         </div>
         <div class="header-actions">
           <span class="battery" id="battery" hidden></span>
-          <button
-            class="view-toggle"
-            id="view-toggle"
-            type="button"
-            title="Switch to ride view"
-            aria-pressed="false"
-          >
-            Ride
-          </button>
           <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to dark theme">
             <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
               <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
@@ -54,6 +45,12 @@
           <button class="connect" id="connect-button" type="button">Connect</button>
         </div>
       </header>
+
+      <nav class="view-tabs" role="tablist" aria-label="Views">
+        <button class="view-tab" type="button" data-view="metrics" role="tab" aria-selected="true">Metrics</button>
+        <button class="view-tab" type="button" data-view="programs" role="tab" aria-selected="false">Programs</button>
+        <button class="view-tab" type="button" data-view="ride" role="tab" aria-selected="false">Ride</button>
+      </nav>
 
       <section class="metrics-view" id="metrics-view">
         <section class="main-grid">
@@ -127,6 +124,109 @@
         </article>
       </section>
 
+      <section class="programs-view" id="programs-view" hidden>
+        <div class="programs-intro">
+          <h2 class="programs-title">Programs</h2>
+          <p class="programs-sub">Structured workouts that suggest cadence and resistance. Your knob stays in charge.</p>
+        </div>
+
+        <section class="card program-active" id="program-active" hidden aria-label="Active program">
+          <div class="program-active-head">
+            <div class="program-active-titles">
+              <span class="program-kind" id="programs-kind">Interval</span>
+              <h3 class="program-active-title" id="programs-phase-title">Warm-Up</h3>
+            </div>
+            <div class="program-active-timers">
+              <span class="program-active-timer" id="programs-timer">0:00</span>
+              <span class="program-active-total" id="programs-total">10:00 left</span>
+            </div>
+          </div>
+          <div class="program-progress" aria-hidden="true"><div class="program-progress-fill" id="programs-progress"></div></div>
+          <p class="program-focus" id="programs-focus"></p>
+          <p class="program-targets-text" id="programs-targets-text"></p>
+          <p class="program-state-note" id="programs-state-note"></p>
+          <p class="program-next" id="programs-next"></p>
+          <div class="program-active-actions">
+            <button class="program-button" id="programs-pause" type="button">Pause</button>
+            <button class="program-button" id="programs-stop" type="button">Stop</button>
+            <button class="program-button primary" id="programs-ride" type="button">Ride view</button>
+          </div>
+        </section>
+
+        <article class="card program-card" aria-labelledby="program-card-title">
+          <div class="program-card-head">
+            <div>
+              <h2 class="program-card-title" id="program-card-title">Cadence HIIT</h2>
+              <p class="program-card-sub">10 min · 4 intervals · 9 phases</p>
+            </div>
+            <button class="program-button primary" id="program-start" type="button">Start program</button>
+          </div>
+          <p class="program-card-desc">
+            10-minute alternating cadence HIIT: four high-intensity intervals with a quick warm-up and cool-down.
+          </p>
+          <div class="program-timeline" id="program-timeline" aria-hidden="true"></div>
+          <div class="program-plan" id="program-plan"></div>
+        </article>
+      </section>
+
+      <section class="program-banner" id="program-banner" hidden aria-label="Program progress">
+        <div class="program-banner-main">
+          <span class="program-kind" id="program-kind">Interval</span>
+          <span class="program-phase-title" id="program-phase-title">Warm-Up</span>
+          <span class="program-timer" id="program-timer">0:00</span>
+        </div>
+        <div class="program-progress" aria-hidden="true"><div class="program-progress-fill" id="program-progress"></div></div>
+        <div class="program-banner-sub">
+          <span class="program-state-note" id="program-state-note"></span>
+          <span class="program-total" id="program-total">10:00 left</span>
+          <span class="program-controls">
+            <button class="program-button" id="program-pause" type="button">Pause</button>
+            <button class="program-button" id="program-stop" type="button">Stop</button>
+          </span>
+        </div>
+      </section>
+
+      <section class="program-targets" id="program-targets" hidden aria-label="Target guidance">
+        <div class="target-row">
+          <div class="target-head">
+            <span class="target-label">Cadence</span>
+            <span class="target-range" id="program-cadence-target">—</span>
+          </div>
+          <div class="target-track" aria-hidden="true">
+            <div class="target-band" id="program-cadence-band"></div>
+            <div class="target-marker" id="program-cadence-marker"></div>
+          </div>
+          <div class="target-foot">
+            <span class="target-value" id="program-cadence-value">—</span>
+            <span class="target-feedback" id="program-cadence-feedback"></span>
+          </div>
+        </div>
+        <div class="target-row">
+          <div class="target-head">
+            <span class="target-label">Resistance</span>
+            <span class="target-range" id="program-resistance-target">—</span>
+          </div>
+          <div class="target-track" aria-hidden="true">
+            <div class="target-band" id="program-resistance-band"></div>
+            <div class="target-marker" id="program-resistance-marker"></div>
+          </div>
+          <div class="target-foot">
+            <span class="target-value" id="program-resistance-value">—</span>
+            <span class="target-feedback" id="program-resistance-feedback"></span>
+          </div>
+        </div>
+        <div class="program-target-copy">
+          <p class="program-focus" id="program-focus"></p>
+          <p class="program-next" id="program-next"></p>
+        </div>
+      </section>
+
+      <section class="program-transition" id="program-transition" hidden aria-label="New phase">
+        <p class="program-overlay-kicker">New phase</p>
+        <p class="program-transition-title" id="program-transition-title"></p>
+        <p class="program-transition-targets" id="program-transition-targets"></p>
+      </section>
+
       <section class="ride-hud" id="ride-hud" hidden aria-label="Ride telemetry">
         <div class="ride-hud-inner">
           <div class="ride-power">
@@ -156,6 +256,27 @@
 
       <p class="hint" id="hint"></p>
     </main>
+
+    <div class="program-overlay program-countdown" id="program-countdown" hidden>
+      <div class="program-overlay-card">
+        <p class="program-overlay-kicker">Get ready</p>
+        <p class="program-countdown-number" id="program-countdown-number">5</p>
+        <p class="program-countdown-note" id="program-countdown-note">Start pedaling to begin</p>
+        <p class="program-countdown-phase" id="program-countdown-phase"></p>
+        <button class="program-button" id="program-countdown-cancel" type="button">Cancel</button>
+      </div>
+    </div>
+
+    <div class="program-overlay program-finish" id="program-finish" hidden>
+      <div class="program-overlay-card">
+        <p class="program-overlay-kicker">Program complete</p>
+        <h2 class="program-finish-title" id="program-finish-title">Cadence HIIT</h2>
+        <p class="program-finish-stats" id="program-finish-stats"></p>
+        <button class="program-button primary" id="program-finish-done" type="button">Done</button>
+      </div>
+    </div>
+
+    <span class="sr-only" id="program-live" aria-live="polite"></span>
 
     <button class="mock-fab" id="mock-fab" type="button" hidden>Sim</button>
     <aside class="mock-panel" id="mock-panel" hidden aria-label="Simulated inputs">

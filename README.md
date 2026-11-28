@@ -140,15 +140,27 @@ npm run web:build    # static output in web/dist
 npm run web:preview  # serve the production build locally
 ```
 
-What it shows: **Power** as the hero figure, then Cadence, Speed, Resistance (with a meter), Elapsed, Distance, and Calories. A status chip flips to **Idle** when the bike auto-pauses, so frozen totals aren't mistaken for a bug. It reconnects without the device chooser after the first grant, and keeps the screen awake while connected.
+What it shows: **Power** as the hero figure, then Cadence, Speed, Resistance (with a meter), Elapsed, Distance, and Calories. A status chip flips to **Idle** when the bike auto-pauses, so frozen totals aren't mistaken for a bug. It reconnects without the device chooser after the first grant, and keeps the screen awake while connected. Three tabs — **Metrics**, **Programs**, **Ride** — share the same live state.
 
 ### Ride view
 
-The **Ride** toggle switches to a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road advances by **actual distance travelled** — so its movement always agrees with the Distance readout — with procedural curves and hills. A minimal HUD overlays power, cadence, speed, distance, and elapsed. Milestone signs appear every 500 m, with larger markers at 1 km and 10 km; their labels are absolute and keep counting across track loops.
+The **Ride** tab switches to a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road advances by **actual distance travelled** — so its movement always agrees with the Distance readout — with procedural curves and hills. A minimal HUD overlays power, cadence, speed, distance, and elapsed. Milestone signs appear every 500 m, with larger markers at 1 km and 10 km; their labels are absolute and keep counting across track loops.
 
 The neon palette follows the five heart-rate zones (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and the glow beats at the current heart rate, with stronger modulation at higher intensity. Without heart rate the scene falls back to the default cyan/magenta and a gentle pulse. The mock panel drives this today; the Polar H9 will feed the same value.
 
 The scene is a lazy-loaded Three.js chunk so the metrics view stays light.
+
+### Programs
+
+The **Programs** tab runs structured workouts that **suggest** cadence and resistance — it never writes to the bike. The built-in **Cadence HIIT** is the 10-minute program: a 2-minute warm-up, four alternating climb/power/sprint intervals with recoveries, and a cool-down. The tab shows the phase timeline, the full plan table (time, RPM, effort/resistance, focus), and a live panel while a program is active.
+
+- **Start program** switches to the Ride view and arms a 5-second countdown. The countdown waits for pedaling if the bike is idle, and holds if activity stops mid-countdown.
+- **Effort → resistance:** effort 1–10 maps to the bike's 0–100 scale at ×10. Point efforts get a ±5 window (8/10 → 75–85); explicit ranges pass through (warm-up 3–4 → 30–40). The Sprint's cadence is open-ended (100–110+). Resistance is still the manual knob.
+- **Ride overlay:** phase title/kind, phase + total timers, phase progress, target meters with live markers, and feedback in text and icon: ✓ On target, ↑ Pedal faster / ↓ Ease off, ↑ Knob up / ↓ Knob down. It also shows the focus line and the next phase.
+- **Auto-pause with the bike:** the program clock freezes 3 seconds after activity stops (bike idle or disconnected) and resumes automatically when pedaling returns. Manual Pause stays paused until Resume or Stop. The clock also keeps running while you switch tabs.
+- **Finish:** a completion card with the program time plus session distance and calories. Done returns to Programs. No audio in this build; RPM-synced music is a separate future feature.
+
+For quick testing, append `?programSpeed=30` to scale the program clock (countdown and phases) — useful with `?mock=1` to cycle through intervals and reach the finish in seconds.
 
 ### Heart-rate profile
 
@@ -202,8 +214,10 @@ src/
   gatt.ts        GATT tree dump + device-info/FTMS feature decoding
   ftms.ts        pure FTMS decoders (Indoor Bike Data, Training Status)
   hr-zones.ts    max heart rate (220 - age) and five-zone mapping
+  program.ts     workout program data + phase/target helpers
   ftms.test.ts   tests built from the Yesoul S3 packet fixtures
   hr-zones.test.ts
+  program.test.ts
   uuids.ts       UUID name tables
   util.ts        timeout/delay/hex helpers
 web/
@@ -211,11 +225,12 @@ web/
   src/
     main.ts      dashboard bootstrap and state
     ble.ts       Web Bluetooth connect + notifications
+    program-player.ts program clock, countdown, auto-pause
     road3d.ts    Three.js ride scene (curved road, poles, milestones)
     ride-scene.ts shared renderer interface
     mock.ts      ?mock=1 simulation panel
     profile.ts   persisted age setting
-    ui.ts        tile rendering and theme
+    ui.ts        tile rendering, tabs, program UI, theme
     styles.css   palette and layout
   public/        favicon
 vite.config.mts   web build config
@@ -224,4 +239,4 @@ vite.config.mts   web build config
 
 ## Out of scope
 
-Resistance control, Zwift bridging, workout recording/export, charts, and heart-rate strap pairing. The decoder in `src/ftms.ts` is the reusable core for all of them.
+Electronic resistance control (the S3 knob is manual), Zwift bridging, custom/imported programs and a program editor, audio cues and RPM-synced music, HR-driven program targets, workout recording/export, charts, and heart-rate strap pairing. The decoders in `src/ftms.ts` and the program model in `src/program.ts` are the reusable cores for those.

@@ -1,10 +1,21 @@
 import { formatDuration, type BikeState } from '../../src/ftms';
 import { MAX_AGE, MIN_AGE, maxHeartRate } from '../../src/hr-zones';
+import {
+  CADENCE_HIIT,
+  compareRange,
+  formatEffort,
+  formatRpm,
+  resistanceBand,
+  rpmBand,
+  type PhaseKind,
+  type WorkoutPhase,
+} from '../../src/program';
 import { loadAge, saveAge } from './profile';
+import type { ProgramView } from './program-player';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
 export type ActivityState = 'unknown' | 'idle' | 'riding';
-export type ViewMode = 'metrics' | 'ride';
+export type ViewMode = 'metrics' | 'programs' | 'ride';
 
 export interface ViewState {
   connection: ConnectionState;
@@ -15,6 +26,7 @@ export interface ViewState {
   error?: string;
   unsupported?: boolean;
   simulated?: boolean;
+  program?: ProgramView | null;
 }
 
 export interface Elements {
@@ -25,7 +37,7 @@ export interface Elements {
   activityText: HTMLElement;
   battery: HTMLElement;
   connectButton: HTMLButtonElement;
-  viewToggle: HTMLButtonElement;
+  viewTabs: HTMLButtonElement[];
   themeToggle: HTMLButtonElement;
   metricsView: HTMLElement;
   rideHud: HTMLElement;
@@ -48,6 +60,61 @@ export interface Elements {
   distance: HTMLElement;
   distanceUnit: HTMLElement;
   calories: HTMLElement;
+
+  programsView: HTMLElement;
+  programStart: HTMLButtonElement;
+  programTimeline: HTMLElement;
+  programPlan: HTMLElement;
+  programActive: HTMLElement;
+  programsKind: HTMLElement;
+  programsPhaseTitle: HTMLElement;
+  programsTimer: HTMLElement;
+  programsTotal: HTMLElement;
+  programsProgress: HTMLElement;
+  programsFocus: HTMLElement;
+  programsTargetsText: HTMLElement;
+  programsStateNote: HTMLElement;
+  programsNext: HTMLElement;
+  programsPause: HTMLButtonElement;
+  programsStop: HTMLButtonElement;
+  programsRide: HTMLButtonElement;
+
+  programBanner: HTMLElement;
+  programKind: HTMLElement;
+  programPhaseTitle: HTMLElement;
+  programTimer: HTMLElement;
+  programTotal: HTMLElement;
+  programProgress: HTMLElement;
+  programStateNote: HTMLElement;
+  programPause: HTMLButtonElement;
+  programStop: HTMLButtonElement;
+  programTargets: HTMLElement;
+  programCadenceTarget: HTMLElement;
+  programCadenceBand: HTMLElement;
+  programCadenceMarker: HTMLElement;
+  programCadenceValue: HTMLElement;
+  programCadenceFeedback: HTMLElement;
+  programResistanceTarget: HTMLElement;
+  programResistanceBand: HTMLElement;
+  programResistanceMarker: HTMLElement;
+  programResistanceValue: HTMLElement;
+  programResistanceFeedback: HTMLElement;
+  programFocus: HTMLElement;
+  programNext: HTMLElement;
+
+  programCountdown: HTMLElement;
+  programCountdownNumber: HTMLElement;
+  programCountdownNote: HTMLElement;
+  programCountdownPhase: HTMLElement;
+  programCountdownCancel: HTMLButtonElement;
+  programTransition: HTMLElement;
+  programTransitionTitle: HTMLElement;
+  programTransitionTargets: HTMLElement;
+  programFinish: HTMLElement;
+  programFinishTitle: HTMLElement;
+  programFinishStats: HTMLElement;
+  programFinishDone: HTMLButtonElement;
+  programLive: HTMLElement;
 }
 
 export function getElements(): Elements {
@@ -65,7 +132,7 @@ export function getElements(): Elements {
     activityText: byId('activity-text'),
     battery: byId('battery'),
     connectButton: byId<HTMLButtonElement>('connect-button'),
-    viewToggle: byId<HTMLButtonElement>('view-toggle'),
+    viewTabs: Array.from(document.querySelectorAll<HTMLButtonElement>('.view-tab')),
     themeToggle: byId<HTMLButtonElement>('theme-toggle'),
     metricsView: byId('metrics-view'),
     rideHud: byId('ride-hud'),
@@ -88,6 +155,61 @@ export function getElements(): Elements {
     distance: byId('distance-value'),
     distanceUnit: byId('distance-unit'),
     calories: byId('calories-value'),
+
+    programsView: byId('programs-view'),
+    programStart: byId<HTMLButtonElement>('program-start'),
+    programTimeline: byId('program-timeline'),
+    programPlan: byId('program-plan'),
+    programActive: byId('program-active'),
+    programsKind: byId('programs-kind'),
+    programsPhaseTitle: byId('programs-phase-title'),
+    programsTimer: byId('programs-timer'),
+    programsTotal: byId('programs-total'),
+    programsProgress: byId('programs-progress'),
+    programsFocus: byId('programs-focus'),
+    programsTargetsText: byId('programs-targets-text'),
+    programsStateNote: byId('programs-state-note'),
+    programsNext: byId('programs-next'),
+    programsPause: byId<HTMLButtonElement>('programs-pause'),
+    programsStop: byId<HTMLButtonElement>('programs-stop'),
+    programsRide: byId<HTMLButtonElement>('programs-ride'),
+
+    programBanner: byId('program-banner'),
+    programKind: byId('program-kind'),
+    programPhaseTitle: byId('program-phase-title'),
+    programTimer: byId('program-timer'),
+    programTotal: byId('program-total'),
+    programProgress: byId('program-progress'),
+    programStateNote: byId('program-state-note'),
+    programPause: byId<HTMLButtonElement>('program-pause'),
+    programStop: byId<HTMLButtonElement>('program-stop'),
+    programTargets: byId('program-targets'),
+    programCadenceTarget: byId('program-cadence-target'),
+    programCadenceBand: byId('program-cadence-band'),
+    programCadenceMarker: byId('program-cadence-marker'),
+    programCadenceValue: byId('program-cadence-value'),
+    programCadenceFeedback: byId('program-cadence-feedback'),
+    programResistanceTarget: byId('program-resistance-target'),
+    programResistanceBand: byId('program-resistance-band'),
+    programResistanceMarker: byId('program-resistance-marker'),
+    programResistanceValue: byId('program-resistance-value'),
+    programResistanceFeedback: byId('program-resistance-feedback'),
+    programFocus: byId('program-focus'),
+    programNext: byId('program-next'),
+
+    programCountdown: byId('program-countdown'),
+    programCountdownNumber: byId('program-countdown-number'),
+    programCountdownNote: byId('program-countdown-note'),
+    programCountdownPhase: byId('program-countdown-phase'),
+    programCountdownCancel: byId<HTMLButtonElement>('program-countdown-cancel'),
+    programTransition: byId('program-transition'),
+    programTransitionTitle: byId('program-transition-title'),
+    programTransitionTargets: byId('program-transition-targets'),
+    programFinish: byId('program-finish'),
+    programFinishTitle: byId('program-finish-title'),
+    programFinishStats: byId('program-finish-stats'),
+    programFinishDone: byId<HTMLButtonElement>('program-finish-done'),
+    programLive: byId('program-live'),
   };
 }
 
@@ -109,6 +231,336 @@ function formatDistance(meters: number | undefined): { value: string; unit: stri
 function setValue(element: HTMLElement, text: string): void {
   element.textContent = text;
   element.classList.toggle('placeholder', text === '—');
+}
+
+/* Programs --------------------------------------------------------------- */
+
+const PHASE_KIND_LABELS: Record<PhaseKind, string> = {
+  warmup: 'Warm-Up',
+  interval: 'Interval',
+  recovery: 'Recovery',
+  cooldown: 'Cool-Down',
+};
+
+let timelineSegments: HTMLElement[] = [];
+let planRows: HTMLElement[] = [];
+let lastAnnouncedPhase = '';
+let lastAnnouncedStatus = '';
+
+/** Build the plan table and timeline once from the program data. */
+export function initProgramUI(els: Elements): void {
+  timelineSegments = [];
+  planRows = [];
+  els.programTimeline.replaceChildren();
+  els.programPlan.replaceChildren();
+
+  let start = 0;
+  let intervalNumber = 0;
+  let recoveryNumber = 0;
+
+  for (const [index, phase] of CADENCE_HIIT.phases.entries()) {
+    let shortLabel = 'W';
+    if (phase.kind === 'interval') {
+      intervalNumber += 1;
+      shortLabel = `I${intervalNumber}`;
+    } else if (phase.kind === 'recovery') {
+      recoveryNumber += 1;
+      shortLabel = `R${recoveryNumber}`;
+    } else if (phase.kind === 'cooldown') {
+      shortLabel = 'C';
+    }
+
+    const segment = document.createElement('div');
+    segment.className = `program-timeline-segment kind-${phase.kind}`;
+    segment.style.flexGrow = String(phase.durationSec);
+    segment.title = `${phase.title} · ${formatRpm(phase)} · ${formatDuration(phase.durationSec)}`;
+    const segmentLabel = document.createElement('span');
+    segmentLabel.className = 'program-timeline-label';
+    segmentLabel.textContent = shortLabel;
+    segment.append(segmentLabel);
+    els.programTimeline.append(segment);
+    timelineSegments.push(segment);
+
+    const row = document.createElement('div');
+    row.className = 'program-plan-row';
+
+    const time = document.createElement('span');
+    time.className = 'plan-time';
+    time.textContent = `${formatDuration(start)}–${formatDuration(start + phase.durationSec)}`;
+
+    const phaseCell = document.createElement('span');
+    phaseCell.className = 'plan-phase';
+    const phaseName = document.createElement('span');
+    phaseName.className = 'plan-phase-name';
+    phaseName.textContent = phase.title;
+    const focus = document.createElement('span');
+    focus.className = 'plan-focus';
+    focus.textContent = phase.focus;
+    phaseCell.append(phaseName, focus);
+
+    const rpm = document.createElement('span');
+    rpm.className = 'plan-rpm';
+    rpm.textContent = formatRpm(phase);
+
+    const [resistanceLow, resistanceHigh] = resistanceBand(phase);
+    const effort = document.createElement('span');
+    effort.className = 'plan-effort';
+    effort.textContent = `${formatEffort(phase)} · ${resistanceLow}–${resistanceHigh}`;
+
+    row.append(time, phaseCell, rpm, effort);
+    els.programPlan.append(row);
+    planRows.push(row);
+
+    start += phase.durationSec;
+  }
+}
+
+interface TargetSpec {
+  value: number | undefined;
+  bandMin: number;
+  bandMax: number;
+  compareMin: number;
+  compareMax: number;
+  openMax?: boolean;
+  scaleMax: number;
+  label: string;
+  unit: string;
+  belowText: string;
+  aboveText: string;
+}
+
+function updateTarget(
+  targetEl: HTMLElement,
+  bandEl: HTMLElement,
+  markerEl: HTMLElement,
+  valueEl: HTMLElement,
+  feedbackEl: HTMLElement,
+  spec: TargetSpec,
+): void {
+  targetEl.textContent = spec.label;
+
+  const bandLeft = Math.max(0, Math.min(100, (spec.bandMin / spec.scaleMax) * 100));
+  const bandRight = Math.max(0, Math.min(100, (spec.bandMax / spec.scaleMax) * 100));
+  bandEl.style.left = `${bandLeft}%`;
+  bandEl.style.width = `${Math.max(0, bandRight - bandLeft)}%`;
+
+  const value = spec.value;
+  if (value === undefined || !Number.isFinite(value)) {
+    markerEl.hidden = true;
+    valueEl.textContent = '—';
+    feedbackEl.textContent = '';
+    feedbackEl.dataset.state = '';
+    return;
+  }
+
+  markerEl.hidden = false;
+  markerEl.style.left = `${(Math.max(0, Math.min(spec.scaleMax, value)) / spec.scaleMax) * 100}%`;
+  valueEl.textContent = spec.unit ? `You ${Math.round(value)} ${spec.unit}` : `You ${Math.round(value)}`;
+
+  const status = compareRange(value, spec.compareMin, spec.compareMax, spec.openMax === true);
+  if (status === 'on') {
+    feedbackEl.textContent = '✓ On target';
+    feedbackEl.dataset.state = 'on';
+  } else if (status === 'below') {
+    feedbackEl.textContent = spec.belowText;
+    feedbackEl.dataset.state = 'adjust';
+  } else {
+    feedbackEl.textContent = spec.aboveText;
+    feedbackEl.dataset.state = 'adjust';
+  }
+}
+
+function renderTargets(els: Elements, state: ViewState, phase: WorkoutPhase): void {
+  const [cadenceLow, cadenceHigh] = rpmBand(phase, 130);
+  updateTarget(
+    els.programCadenceTarget,
+    els.programCadenceBand,
+    els.programCadenceMarker,
+    els.programCadenceValue,
+    els.programCadenceFeedback,
+    {
+      value: state.bike?.instantaneousCadence,
+      bandMin: cadenceLow,
+      bandMax: cadenceHigh,
+      compareMin: phase.rpm[0],
+      compareMax: phase.rpm[1],
+      openMax: phase.rpmOpenMax,
+      scaleMax: 130,
+      label: formatRpm(phase),
+      unit: 'rpm',
+      belowText: '↑ Pedal faster',
+      aboveText: '↓ Ease off',
+    },
+  );
+
+  const [resistanceLow, resistanceHigh] = resistanceBand(phase);
+  updateTarget(
+    els.programResistanceTarget,
+    els.programResistanceBand,
+    els.programResistanceMarker,
+    els.programResistanceValue,
+    els.programResistanceFeedback,
+    {
+      value: state.bike?.resistanceLevel,
+      bandMin: resistanceLow,
+      bandMax: resistanceHigh,
+      compareMin: resistanceLow,
+      compareMax: resistanceHigh,
+      scaleMax: 100,
+      label: `${resistanceLow}–${resistanceHigh} · effort ${formatEffort(phase)}`,
+      unit: '',
+      belowText: '↑ Knob up',
+      aboveText: '↓ Knob down',
+    },
+  );
+}
+
+/** Update the phase/timer/progress copy in either surface. */
+function fillProgramSummary(
+  els: Elements,
+  programView: ProgramView,
+  surface: 'ride' | 'programs',
+): void {
+  const kindEl = surface === 'ride' ? els.programKind : els.programsKind;
+  const titleEl = surface === 'ride' ? els.programPhaseTitle : els.programsPhaseTitle;
+  const timerEl = surface === 'ride' ? els.programTimer : els.programsTimer;
+  const totalEl = surface === 'ride' ? els.programTotal : els.programsTotal;
+  const progressEl = surface === 'ride' ? els.programProgress : els.programsProgress;
+  const focusEl = surface === 'ride' ? els.programFocus : els.programsFocus;
+  const nextEl = surface === 'ride' ? els.programNext : els.programsNext;
+  const stateNoteEl = surface === 'ride' ? els.programStateNote : els.programsStateNote;
+  const pauseEl = surface === 'ride' ? els.programPause : els.programsPause;
+  const stopEl = surface === 'ride' ? els.programStop : els.programsStop;
+
+  if (programView.status === 'finished') {
+    kindEl.hidden = true;
+    kindEl.textContent = 'Complete';
+    titleEl.textContent = 'Program complete';
+    timerEl.textContent = '0:00';
+    totalEl.textContent = `${formatDuration(programView.total)} done`;
+    progressEl.style.width = '100%';
+    focusEl.textContent = 'Nice work. Session totals are shown in the finish card.';
+    stateNoteEl.textContent = '';
+    nextEl.textContent = '';
+    if (surface === 'programs') els.programsTargetsText.textContent = '';
+    pauseEl.disabled = true;
+    pauseEl.textContent = 'Pause';
+    stopEl.textContent = 'Done';
+    return;
+  }
+
+  const position = programView.position;
+  if (!position) return;
+
+  const phase = position.phase;
+  const [resistanceLow, resistanceHigh] = resistanceBand(phase);
+
+  const kindLabel = PHASE_KIND_LABELS[phase.kind];
+  kindEl.hidden = kindLabel === phase.title;
+  kindEl.textContent = kindLabel;
+  titleEl.textContent = phase.title;
+  timerEl.textContent = formatDuration(Math.max(0, Math.ceil(position.phaseRemaining)));
+  totalEl.textContent = `${formatDuration(Math.max(0, Math.ceil(position.totalRemaining)))} left`;
+  progressEl.style.width = `${Math.min(100, Math.max(0, (position.phaseElapsed / phase.durationSec) * 100))}%`;
+  focusEl.textContent = phase.focus;
+  stateNoteEl.textContent =
+    programView.status === 'auto-paused'
+      ? 'Paused — start pedaling to resume'
+      : programView.status === 'manual-paused'
+        ? 'Paused'
+        : '';
+  nextEl.textContent = programView.next
+    ? `Next up: ${programView.next.title} · ${formatRpm(programView.next)}`
+    : 'Next up: finish';
+
+  if (surface === 'programs') {
+    els.programsTargetsText.textContent = `Target ${formatRpm(phase)} · effort ${formatEffort(phase)} · resistance ${resistanceLow}–${resistanceHigh}`;
+  }
+
+  const paused = programView.status === 'auto-paused' || programView.status === 'manual-paused';
+  pauseEl.textContent = paused ? 'Resume' : 'Pause';
+  pauseEl.disabled = programView.status === 'arming';
+  stopEl.textContent = 'Stop';
+}
+
+function renderProgram(els: Elements, state: ViewState): void {
+  const programView = state.program ?? null;
+  const active = programView !== null && programView.status !== 'idle';
+  const riding = state.mode === 'ride';
+
+  els.programStart.disabled = active;
+  els.programActive.hidden = !active;
+
+  const position = programView?.position ?? null;
+  for (let index = 0; index < timelineSegments.length; index += 1) {
+    const isActive = active && position?.index === index;
+    timelineSegments[index].classList.toggle('active', isActive);
+    planRows[index]?.classList.toggle('active', isActive);
+  }
+
+  const status = programView?.status;
+  const live = active && (status === 'running' || status === 'auto-paused' || status === 'manual-paused');
+
+  els.programBanner.hidden = !riding || !live;
+  els.programTargets.hidden = !riding || !live;
+  els.programCountdown.hidden = !riding || !active || status !== 'arming';
+  els.programTransition.hidden = !riding || !active || status !== 'running' || !programView?.showTransition;
+  els.programFinish.hidden = !riding || !active || status !== 'finished';
+
+  if (!programView || !active) {
+    lastAnnouncedPhase = '';
+    lastAnnouncedStatus = '';
+    els.programLive.textContent = '';
+    return;
+  }
+
+  fillProgramSummary(els, programView, 'programs');
+
+  if (riding && live && position) {
+    fillProgramSummary(els, programView, 'ride');
+    renderTargets(els, state, position.phase);
+  }
+
+  if (status === 'arming') {
+    els.programCountdownNumber.textContent = String(Math.max(1, Math.ceil(programView.countdownRemaining)));
+    els.programCountdownNote.textContent = programView.waitingForActivity
+      ? 'Start pedaling to begin'
+      : 'Starting in…';
+    els.programCountdownPhase.textContent = position
+      ? `${programView.program.name} · ${position.phase.title} · ${formatRpm(position.phase)}`
+      : '';
+  }
+
+  if (status === 'running' && programView.showTransition && position) {
+    const [resistanceLow, resistanceHigh] = resistanceBand(position.phase);
+    els.programTransitionTitle.textContent = position.phase.title;
+    els.programTransitionTargets.textContent = `${formatRpm(position.phase)} · effort ${formatEffort(position.phase)} · resistance ${resistanceLow}–${resistanceHigh}`;
+  }
+
+  if (status === 'finished') {
+    els.programFinishTitle.textContent = programView.program.name;
+    const distance = formatDistance(state.bike?.totalDistance);
+    const distanceText = distance.value === '—' ? '—' : `${distance.value} ${distance.unit}`;
+    const calories =
+      state.bike?.totalEnergy === undefined ? '—' : `${Math.round(state.bike.totalEnergy)} kcal`;
+    els.programFinishStats.textContent = `${formatDuration(programView.total)} · ${distanceText} · ${calories}`;
+  }
+
+  // Only phase changes and GO are announced; the ticking timer is silent.
+  if (status === 'running' && position) {
+    const phaseKey = `${programView.program.id}:${position.index}`;
+    if (lastAnnouncedStatus !== 'running') {
+      els.programLive.textContent = `Go. ${position.phase.title}, ${formatRpm(position.phase)}.`;
+      lastAnnouncedPhase = phaseKey;
+    } else if (phaseKey !== lastAnnouncedPhase) {
+      els.programLive.textContent = `${position.phase.title}. ${formatRpm(position.phase)}, effort ${formatEffort(position.phase)}.`;
+      lastAnnouncedPhase = phaseKey;
+    }
+  } else if (status === 'finished' && lastAnnouncedStatus !== 'finished') {
+    els.programLive.textContent = `${programView.program.name} complete.`;
+  }
+
+  lastAnnouncedStatus = status ?? '';
 }
 
 export function render(els: Elements, state: ViewState): void {
@@ -161,6 +613,8 @@ export function render(els: Elements, state: ViewState): void {
   setValue(els.rideDistance, distance.value);
   els.rideDistanceUnit.textContent = distance.unit;
   setValue(els.rideElapsed, bike?.elapsedTime === undefined ? '—' : formatDuration(bike.elapsedTime));
+
+  renderProgram(els, state);
 }
 
 export function initProfile(els: Elements): void {
@@ -186,11 +640,12 @@ export function initProfile(els: Elements): void {
 export function applyMode(els: Elements, mode: ViewMode): void {
   const riding = mode === 'ride';
   els.app.dataset.mode = mode;
-  els.metricsView.hidden = riding;
+  els.metricsView.hidden = mode !== 'metrics';
+  els.programsView.hidden = mode !== 'programs';
   els.rideHud.hidden = !riding;
-  els.viewToggle.textContent = riding ? 'Metrics' : 'Ride';
-  els.viewToggle.setAttribute('aria-pressed', String(riding));
-  els.viewToggle.title = riding ? 'Switch to metrics view' : 'Switch to ride view';
+  for (const tab of els.viewTabs) {
+    tab.setAttribute('aria-selected', String(tab.dataset.view === mode));
+  }
   document.body.classList.toggle('riding', riding);
 }
 

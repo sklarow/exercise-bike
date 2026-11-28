@@ -2,14 +2,17 @@ import './styles.css';
 
 import { mergeBikeState, type BikeState } from '../../src/ftms';
 import { maxHeartRate } from '../../src/hr-zones';
+import { CADENCE_HIIT, type WorkoutProgram } from '../../src/program';
 import { connectBike, isWebBluetoothSupported, type BikeConnection } from './ble';
 import { createMockController, type MockController } from './mock';
 import { loadAge } from './profile';
+import { ProgramPlayer } from './program-player';
 import type { RideSceneHandle } from './ride-scene';
 import {
   getElements,
   hasSavedDevice,
   initProfile,
+  initProgramUI,
   initTheme,
   render,
   renderHint,
@@ -25,6 +28,7 @@ const DEVICE_KEY = 'yesoul-device-id';
 const els = getElements();
 initTheme();
 initProfile(els);
+initProgramUI(els);
 updateThemeButtonLabel(els.themeToggle);
 
 function webglAvailable(): boolean {
@@ -42,6 +46,8 @@ let rideScene: RideSceneHandle | undefined;
 const supported = isWebBluetoothSupported();
 const params = new URLSearchParams(window.location.search);
 const mockEnabled = params.get('mock') === '1' || params.get('demo') === '1';
+const rawProgramSpeed = Number(params.get('programSpeed'));
+const programSpeed = Number.isFinite(rawProgramSpeed) && rawProgramSpeed > 0 ? rawProgramSpeed : 1;
 
 let connection: BikeConnection | undefined;
 let bikeState: BikeState | undefined;
@@ -54,6 +60,17 @@ let view: ViewState = {
   mode: 'metrics',
   unsupported: !supported,
 };
+
+const programPlayer = new ProgramPlayer((program) => {
+  update({ program });
+}, programSpeed);
+
+/** The bike counts as active while pedaling; the program follows it. */
+function isActivityActive(): boolean {
+  if (simulating) return view.activity === 'riding';
+  if (!connection) return false;
+  return view.activity === 'riding' || (bikeState?.instantaneousCadence ?? 0) > 0.5;
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -111,6 +128,7 @@ async function releaseWakeLock(): Promise<void> {
 
 async function connect(): Promise<void> {
   update({ connection: 'connecting', error: undefined });
+  programPlayer.setActive(false);
 
   try {
     connection = await connectBike(
@@ -119,14 +137,17 @@ async function connect(): Promise<void> {
           bikeState = mergeBikeState(bikeState, data);
           update({ bike: bikeState });
           feedRideScene();
+          programPlayer.setActive(isActivityActive());
         },
         onTrainingStatus: (status) => {
           update({ activity: status.code === 0x01 ? 'idle' : 'riding' });
+          programPlayer.setActive(isActivityActive());
         },
         onBattery: (level) => update({ battery: level }),
         onDisconnect: () => {
           if (!connection) return;
           connection = undefined;
+          programPlayer.setActive(false);
           resetRideScene();
           void releaseWakeLock();
           update({ connection: 'disconnected', activity: 'unknown' });
@@ -137,9 +158,11 @@ async function connect(): Promise<void> {
 
     localStorage.setItem(DEVICE_KEY, connection.deviceId);
     update({ connection: 'connected' });
+    programPlayer.setActive(isActivityActive());
     await acquireWakeLock();
   } catch (error) {
     connection = undefined;
+    programPlayer.setActive(false);
     update({ connection: 'disconnected', error: errorMessage(error) });
   }
 }
@@ -148,6 +171,7 @@ function disconnect(): void {
   const current = connection;
   connection = undefined;
   current?.close();
+  programPlayer.setActive(false);
   resetRideScene();
   void releaseWakeLock();
   update({ connection: 'disconnected', activity: 'unknown' });
@@ -158,6 +182,7 @@ function stopSimulation(): void {
   simulating = false;
   mock?.stop();
   bikeState = undefined;
+  programPlayer.setActive(false);
   resetRideScene();
   update({ simulated: false, connection: 'disconnected', activity: 'unknown', bike: undefined });
 }
@@ -172,8 +197,35 @@ els.connectButton.addEventListener('click', () => {
   else void connect();
 });
 
-els.viewToggle.addEventListener('click', () => {
-  setMode(view.mode === 'ride' ? 'metrics' : 'ride');
+for (const tab of els.viewTabs) {
+  tab.addEventListener('click', () => {
+    const target = tab.dataset.view;
+    if (target === 'metrics' || target === 'programs' || target === 'ride') setMode(target);
+  });
+}
+
+function toggleProgramPause(): void {
+  const status = view.program?.status;
+  if (status === 'running') programPlayer.pause();
+  else if (status === 'auto-paused' || status === 'manual-paused') programPlayer.resume();
+}
+
+function startProgram(program: WorkoutProgram): void {
+  programPlayer.setActive(isActivityActive());
+  programPlayer.start(program);
+  setMode('ride');
+}
+
+els.programStart.addEventListener('click', () => startProgram(CADENCE_HIIT));
+els.programPause.addEventListener('click', toggleProgramPause);
+els.programsPause.addEventListener('click', toggleProgramPause);
+els.programStop.addEventListener('click', () => programPlayer.stop());
+els.programsStop.addEventListener('click', () => programPlayer.stop());
+els.programsRide.addEventListener('click', () => setMode('ride'));
+els.programCountdownCancel.addEventListener('click', () => programPlayer.stop());
+els.programFinishDone.addEventListener('click', () => {
+  programPlayer.done();
+  setMode('programs');
 });
 
 els.themeToggle.addEventListener('click', () => {
@@ -198,6 +250,7 @@ if (mockEnabled) {
     bikeState = mergeBikeState(bikeState, sample.data);
     update({ bike: bikeState, activity: sample.activity });
     feedRideScene();
+    programPlayer.setActive(isActivityActive());
   });
   simulating = true;
   update({ simulated: true, connection: 'connected', activity: 'riding' });
