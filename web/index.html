@@ -20,7 +20,7 @@
       @media (prefers-color-scheme: dark) { html { background: #0d0d0d; } }
     </style>
   </head>
-  <body>
+  <body class="riding">
     <canvas id="ride-canvas" class="ride-canvas" aria-hidden="true"></canvas>
 
     <button
@@ -57,11 +57,11 @@
         </button>
       </div>
       <div class="app-menu-grid" role="group" aria-label="App navigation">
-        <button class="app-menu-view" type="button" data-view="metrics" aria-current="page">
+        <button class="app-menu-view" type="button" data-view="ride" aria-current="page">
           <svg class="app-menu-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm8 0h8v-9h-8v9Zm0-16v5h8V4h-8Z" fill="currentColor" />
+            <path d="M6 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8.5 7h4a3 3 0 0 1 0 6h-3a3 3 0 0 0 0 6h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
           </svg>
-          <span>Metrics</span>
+          <span>Ride</span>
         </button>
         <button class="app-menu-view" type="button" data-view="programs">
           <svg class="app-menu-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -69,11 +69,11 @@
           </svg>
           <span>Programs</span>
         </button>
-        <button class="app-menu-view" type="button" data-view="ride">
+        <button class="app-menu-view" type="button" data-view="metrics">
           <svg class="app-menu-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path d="M6 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8.5 7h4a3 3 0 0 1 0 6h-3a3 3 0 0 0 0 6h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            <path d="M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm8 0h8v-9h-8v9Zm0-16v5h8V4h-8Z" fill="currentColor" />
           </svg>
-          <span>Ride</span>
+          <span>Metrics</span>
         </button>
         <button class="app-menu-theme" id="theme-toggle" type="button" aria-label="Switch to dark theme">
           <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -130,9 +130,9 @@
       </button>
     </aside>
 
-    <main class="app" id="app" data-connection="disconnected" data-mode="metrics">
+    <main class="app" id="app" data-connection="disconnected" data-mode="ride">
       <h1 class="sr-only">Yesoul S3</h1>
-      <section class="metrics-view" id="metrics-view">
+      <section class="metrics-view" id="metrics-view" hidden>
         <section class="main-grid">
           <article class="card hero" aria-labelledby="power-label">
             <h2 class="label" id="power-label">Power</h2>
@@ -307,7 +307,7 @@
         <p class="ride-phase-note" id="ride-phase-note" hidden>Start pedaling to begin</p>
       </div>
 
-      <section class="ride-hud" id="ride-hud" hidden aria-label="Ride dashboard">
+      <section class="ride-hud" id="ride-hud" aria-label="Ride dashboard">
         <div class="ride-hud-inner">
           <div class="ride-controls" id="ride-controls" hidden>
             <button

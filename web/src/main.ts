@@ -71,7 +71,7 @@ let simulating = false;
 let view: ViewState = {
   connection: 'disconnected',
   activity: 'unknown',
-  mode: 'metrics',
+  mode: 'ride',
   unsupported: !supported,
 };
 
