@@ -148,7 +148,7 @@ The top-left **hamburger menu** is a touch-first app launcher: connection/activi
 
 Choose **Ride** from the hamburger menu for a full-screen **Three.js** neon road: a real perspective camera, gradient sky, bloom-lit road edges, instanced neon poles, and milestone signs. The road advances by **actual distance travelled** — so its movement always agrees with the Distance readout — with procedural curves and hills.
 
-The **phase clock sits centered at the top** — `Phase: <name>` with a big, just-the-number countdown under it. On each new phase the title slides in, the countdown glows violet, and a neon-purple **Adjust your cadence and resistance** cue appears for the first 10 seconds; the last 10 seconds of a phase blink red. A transparent **Material 3-style deck floats at the bottom** with no panel or outline: the primary row is **cadence, resistance, heart rate, and Program left**; the secondary row is power, speed, distance, and calories at equal size. Cadence and resistance feedback sits right under each value as a compact chip — green on target, amber and blinking out of range. The heart-rate number takes its five-zone colour. Large icon-only Pause/Stop controls sit at the top right (the Sim pill moves just below them); the pause icon stays a pause icon and blinks red while paused. **Stop asks for confirmation** before discarding progress. Milestone signs appear every 500 m, with larger markers at 1 km and 10 km; their labels are absolute and keep counting across track loops.
+The **phase clock sits centered at the top** — `Phase: <name>`, the current **cadence and resistance targets**, and a big, just-the-number countdown. On each new phase after the first, the title slides in, the countdown glows violet, and a neon-purple **Adjust your cadence and resistance** cue appears for the first 10 seconds; the last 10 seconds of a phase blink red. A transparent **Material 3-style deck floats at the bottom** with no panel or outline: the primary row is **cadence, resistance, heart rate, and Program left**; the secondary row is power, speed, distance, and calories at equal size. Both rows sit in a centered band with centered values, so they stay clear of the road edges. Cadence and resistance feedback sits right under each value as a compact chip — green on target, amber and blinking out of range. The heart-rate number takes its five-zone colour. Large icon-only Pause/Stop controls sit at the top right (the Sim pill moves just below them); the pause icon stays a pause icon and blinks red while paused. **Stop asks for confirmation** before discarding progress. Milestone signs appear every 500 m, hung over the center of the road between their two marker poles; larger markers mark 1 km and 10 km, and their labels are absolute, keeping count across track loops.
 
 The neon palette follows the five heart-rate zones (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and the glow beats at the current heart rate, with stronger modulation at higher intensity. Without a heart-rate signal, the road edges, poles, streaks, and horizon sweep through a rainbow whose hue advances with pedal revolutions: it quickens with cadence and freezes when you stop. The mock panel drives this today; the Polar H9 will feed the same value.
 
@@ -160,13 +160,13 @@ Choose **Programs** from the menu to run structured workouts that **suggest** ca
 
 The phase timeline is tappable: selecting a phase in the modal opens its time range, targets, and focus. A live panel appears above the grid while a program is active.
 
-- **Start program** switches to the Ride view and arms a 5-second countdown. The countdown waits for pedaling if the bike is idle, and holds if activity stops mid-countdown.
+- **Start program** switches to the Ride view and begins a fixed **10-second Initial Adjustment**, showing the first phase's cadence/resistance targets with the adjust cue. It waits for pedaling if the bike is idle, and holds if activity stops. The adjustment is generic to every program and is not part of the plan or its 10-minute total; the first phase then starts without repeating the 10-second cue.
 - **Effort → resistance:** effort 1–10 maps to the bike's 0–100 scale at ×10. Point efforts get a ±5 window (8/10 → 75–85); explicit ranges pass through (warm-up 3–4 → 30–40). The Sprint's cadence is open-ended (100–110+). Resistance is still the manual knob.
-- **Phase clock + ride deck:** `Phase: <name>` and a big, unlabeled phase countdown are centered at the top. New phases glow violet with an Adjust your cadence and resistance cue for 10 seconds; the final 10 seconds of a phase blink red. The bottom deck is transparent (no surface or outline) and has two rows: cadence, resistance, heart rate, and **Program left**; then power, speed, distance, and calories at equal size. Feedback under cadence and resistance is **green** on target or **amber and blinking** out of range (↑ Pedal faster / ↓ Ease off, ↑ Knob up / ↓ Knob down); the heart-rate number takes the five-zone colour; there are no goal bars or focus copy in the ride. Large icon-only Pause/Stop controls sit at the top right, with Sim beneath in mock mode. When paused, the pause icon blinks red; pressing it resumes. Stop opens a confirmation that warns the program progress will be lost.
+- **Phase clock + ride deck:** `Phase: <name>`, the current cadence/resistance targets, and a big, unlabeled phase countdown are centered at the top. Phases after the first glow violet with an Adjust your cadence and resistance cue for 10 seconds; the final 10 seconds of a phase blink red. The bottom deck is transparent (no surface or outline) and has two rows: cadence, resistance, heart rate, and **Program left**; then power, speed, distance, and calories at equal size, all in a centered band. During the initial adjustment, the targets and cadence/resistance feedback already follow the first phase. Feedback under cadence and resistance is **green** on target or **amber and blinking** out of range (↑ Pedal faster / ↓ Ease off, ↑ Knob up / ↓ Knob down); the heart-rate number takes the five-zone colour; there are no goal bars or focus copy in the ride. Large icon-only Pause/Stop controls sit at the top right, with Sim beneath in mock mode. When paused, the pause icon blinks red; pressing it resumes. Stop opens a confirmation that warns the program progress will be lost.
 - **Auto-pause with the bike:** the program clock freezes 3 seconds after activity stops (bike idle or disconnected) and resumes automatically when pedaling returns. Manual Pause stays paused until the pause button or Stop. The clock also keeps running while you switch tabs.
 - **Finish:** a completion card with the program time plus session distance and calories. Done returns to Programs. No audio in this build; RPM-synced music is a separate future feature.
 
-For quick testing, append `?programSpeed=30` to scale the program clock (countdown and phases) — useful with `?mock=1` to cycle through intervals and reach the finish in seconds.
+For quick testing, append `?programSpeed=30` to scale the program clock (the initial adjustment and phases) — useful with `?mock=1` to cycle through intervals and reach the finish in seconds.
 
 ### Heart-rate profile
 
@@ -175,6 +175,14 @@ The metrics view has an age setting. Max heart rate uses **MHR = 220 − age**, 
 ### Simulation mode
 
 Append `?mock=1` to the URL to open a simulation panel (reopened from the **Sim** pill at the top right, under the ride's Pause/Stop controls) with sliders for cadence, power, resistance, and heart rate, plus a **Heart-rate sensor** toggle, idle, and auto-vary modes. Uncheck the sensor to exercise the no-strap UI and the cadence rainbow. It feeds the same state as live BLE data, so every view — including the road — can be exercised without a workout, and it shows the current heart-rate zone. The menu shows the **Simulated** connection chip; **Connect** there stops the simulation and connects the real bike.
+
+### Install on the tablet (PWA)
+
+The deployed dashboard is an installable **Progressive Web App**. On the tablet's Chrome, open the site, then use Chrome's **Install app** action (⋮ menu or the install icon in the address bar). When Chrome offers it, the app menu also shows a large **Install app** button. Launch the installed app from the home screen and it opens **standalone — no address bar** — with the status bar and safe areas accounted for.
+
+- Web Bluetooth works inside the installed app; grant **Nearby devices** when prompted.
+- A service worker caches the app shell and hashed assets in production builds. After the first online load, the interface can open with no network — useful if Wi-Fi drops while the bike is still connected over Bluetooth. New deploys are picked up by the next online load.
+- The install option only appears on HTTPS (or localhost in a production preview). It is not shown when the app is already installed.
 
 Requirements and notes:
 
@@ -186,7 +194,7 @@ Requirements and notes:
 
 ### Hosting
 
-`.github/workflows/pages.yml` builds `web/` and deploys `web/dist` to GitHub Pages on every push to `main`, at `https://sklarow.github.io/exercise-bike/`. The page is static and sends no data anywhere.
+`.github/workflows/pages.yml` builds `web/` and deploys `web/dist` to GitHub Pages on every push to `main`, at `https://sklarow.github.io/exercise-bike/`. The page is static and sends no data anywhere. The manifest, service worker, and icons live in `web/public` and are copied as-is; the service worker registers only in production builds, so local dev does not cache between edits.
 
 ## Recommended first run
 
@@ -231,14 +239,14 @@ web/
   src/
     main.ts      dashboard bootstrap and state
     ble.ts       Web Bluetooth connect + notifications
-    program-player.ts program clock, countdown, auto-pause
+    program-player.ts program clock, initial adjustment, auto-pause
     road3d.ts    Three.js ride scene (curved road, poles, milestones)
     ride-scene.ts shared renderer interface
     mock.ts      ?mock=1 simulation panel
     profile.ts   persisted age setting
     ui.ts        tile rendering, tabs, program UI, theme
     styles.css   palette and layout
-  public/        favicon
+  public/        favicon, manifest, service worker, PWA icons
 vite.config.mts   web build config
 .github/workflows/pages.yml
 ```

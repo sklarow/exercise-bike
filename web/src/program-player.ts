@@ -11,7 +11,7 @@ export type ProgramStatus = 'idle' | 'arming' | 'running' | 'auto-paused' | 'man
 export interface ProgramView {
   status: ProgramStatus;
   program: WorkoutProgram;
-  /** Active program seconds; excludes countdown and paused time. */
+  /** Active program seconds; excludes the initial adjustment and paused time. */
   elapsed: number;
   total: number;
   position: PhasePosition | null;
@@ -21,7 +21,7 @@ export interface ProgramView {
   showTransition: boolean;
 }
 
-const COUNTDOWN_SECONDS = 5;
+const INITIAL_ADJUSTMENT_SECONDS = 10;
 const GRACE_MS = 3000;
 const TRANSITION_MS = 4000;
 const TICK_MS = 100;
@@ -35,7 +35,7 @@ export class ProgramPlayer {
   private program?: WorkoutProgram;
   private status: ProgramStatus = 'idle';
   private elapsed = 0;
-  private countdown = COUNTDOWN_SECONDS;
+  private countdown = INITIAL_ADJUSTMENT_SECONDS;
   private active = false;
   private lastActiveAt = 0;
   private lastTick = 0;
@@ -60,7 +60,7 @@ export class ProgramPlayer {
     this.program = program;
     this.status = 'arming';
     this.elapsed = 0;
-    this.countdown = COUNTDOWN_SECONDS;
+    this.countdown = INITIAL_ADJUSTMENT_SECONDS;
     this.phaseIndex = -1;
     this.transitionUntil = 0;
     this.lastTick = performance.now();
@@ -85,7 +85,7 @@ export class ProgramPlayer {
     this.program = undefined;
     this.status = 'idle';
     this.elapsed = 0;
-    this.countdown = COUNTDOWN_SECONDS;
+    this.countdown = INITIAL_ADJUSTMENT_SECONDS;
     this.phaseIndex = -1;
     this.clearTicker();
     this.onChange(null);

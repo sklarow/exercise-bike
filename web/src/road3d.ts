@@ -207,11 +207,9 @@ function buildMilestones(): { signs: MilestoneSign[]; poles: THREE.InstancedMesh
     const sprite = new THREE.Sprite(material);
     const scale = rank === 3 ? 11 : rank === 2 ? 9 : 7;
     sprite.scale.set(scale, scale * 0.375, 1);
-    sprite.position.set(
-      x + normal.x * (ROAD_HALF_WIDTH + 4.5),
-      y + 7,
-      z + normal.z * (ROAD_HALF_WIDTH + 4.5),
-    );
+    // Hang the sign over the road centre so it reads between the two marker
+    // poles instead of floating off the left shoulder.
+    sprite.position.set(x, y + 7, z);
     sprite.renderOrder = 10;
     signs.push({ sprite, material, baseZ: z, color: signColor, big: rank === 3 });
   }

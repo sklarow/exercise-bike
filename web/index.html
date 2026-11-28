@@ -7,7 +7,14 @@
     <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)" />
     <title>Yesoul S3</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <meta name="application-name" content="Yesoul S3" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Yesoul S3" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <style>
       html { background: #f9f9f7; }
       @media (prefers-color-scheme: dark) { html { background: #0d0d0d; } }
@@ -79,6 +86,12 @@
           <span>Appearance</span>
         </button>
       </div>
+      <button class="app-menu-install" id="install-button" type="button" hidden>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path d="M12 3v10m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>Install app</span>
+      </button>
       <button class="connect app-menu-connect" id="connect-button" type="button">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M17.71 7.71 12 2h-1v7.59L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71-4.3-4.29 4.3-4.29ZM13 5.83l1.88 1.88L13 9.59V5.83Zm1.88 10.46L13 18.17v-3.76l1.88 1.88Z" fill="currentColor" />
@@ -248,8 +261,10 @@
 
       <div class="ride-phase-top" id="ride-phase-top" hidden>
         <p class="ride-phase-name" id="ride-phase-name"></p>
+        <p class="ride-phase-targets" id="ride-phase-targets"></p>
         <p class="ride-phase-countdown" id="ride-phase-countdown"></p>
         <p class="ride-phase-tip" aria-hidden="true">Adjust your cadence and resistance</p>
+        <p class="ride-phase-note" id="ride-phase-note" hidden>Start pedaling to begin</p>
       </div>
 
       <section class="ride-hud" id="ride-hud" hidden aria-label="Ride dashboard">
@@ -393,21 +408,6 @@
             Start program
           </button>
         </div>
-      </div>
-    </div>
-
-    <div class="program-overlay program-countdown" id="program-countdown" hidden>
-      <div class="program-overlay-card">
-        <p class="program-overlay-kicker">Get ready</p>
-        <p class="program-countdown-number" id="program-countdown-number">5</p>
-        <p class="program-countdown-note" id="program-countdown-note">Start pedaling to begin</p>
-        <p class="program-countdown-phase" id="program-countdown-phase"></p>
-        <button class="program-button" id="program-countdown-cancel" type="button">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-          Cancel
-        </button>
       </div>
     </div>
 

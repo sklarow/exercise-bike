@@ -26,6 +26,11 @@ import {
 
 const DEVICE_KEY = 'yesoul-device-id';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
 const els = getElements();
 initTheme();
 initProfile(els);
@@ -208,6 +213,28 @@ els.connectButton.addEventListener('click', () => {
   else void connect();
 });
 
+let installPrompt: BeforeInstallPromptEvent | undefined;
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installPrompt = event as BeforeInstallPromptEvent;
+  els.installButton.hidden = false;
+});
+
+window.addEventListener('appinstalled', () => {
+  installPrompt = undefined;
+  els.installButton.hidden = true;
+});
+
+els.installButton.addEventListener('click', () => {
+  const install = installPrompt;
+  if (!install) return;
+  installPrompt = undefined;
+  els.installButton.hidden = true;
+  setMenuOpen(false);
+  void install.prompt();
+});
+
 els.menuToggle.addEventListener('click', () => {
   setMenuOpen(els.menuPanel.hidden);
 });
@@ -310,7 +337,6 @@ els.programsPause.addEventListener('click', toggleProgramPause);
 els.programStop.addEventListener('click', () => openStopConfirm(els.programStop));
 els.programsStop.addEventListener('click', () => openStopConfirm(els.programsStop));
 els.programsRide.addEventListener('click', () => setMode('ride'));
-els.programCountdownCancel.addEventListener('click', () => programPlayer.stop());
 els.programFinishDone.addEventListener('click', () => {
   programPlayer.done();
   setMode('programs');
@@ -369,3 +395,11 @@ async function setupRideScene(): Promise<void> {
 }
 
 void setupRideScene();
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker
+      .register(`${import.meta.env.BASE_URL}sw.js`)
+      .catch((error) => console.warn('Service worker registration failed', error));
+  });
+}

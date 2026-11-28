@@ -49,6 +49,7 @@ export interface Elements {
   battery: HTMLElement;
   connectButton: HTMLButtonElement;
   connectLabel: HTMLElement;
+  installButton: HTMLButtonElement;
   viewTabs: HTMLButtonElement[];
   themeToggle: HTMLButtonElement;
   metricsView: HTMLElement;
@@ -105,7 +106,9 @@ export interface Elements {
 
   ridePhaseTop: HTMLElement;
   ridePhaseName: HTMLElement;
+  ridePhaseTargets: HTMLElement;
   ridePhaseCountdown: HTMLElement;
+  ridePhaseNote: HTMLElement;
   rideControls: HTMLElement;
   rideCadenceTile: HTMLElement;
   rideCadenceValue: HTMLElement;
@@ -121,11 +124,6 @@ export interface Elements {
   programPause: HTMLButtonElement;
   programStop: HTMLButtonElement;
 
-  programCountdown: HTMLElement;
-  programCountdownNumber: HTMLElement;
-  programCountdownNote: HTMLElement;
-  programCountdownPhase: HTMLElement;
-  programCountdownCancel: HTMLButtonElement;
   programFinish: HTMLElement;
   programFinishTitle: HTMLElement;
   programFinishStats: HTMLElement;
@@ -156,6 +154,7 @@ export function getElements(): Elements {
     battery: byId('battery'),
     connectButton: byId<HTMLButtonElement>('connect-button'),
     connectLabel: byId('connect-label'),
+    installButton: byId<HTMLButtonElement>('install-button'),
     viewTabs: Array.from(document.querySelectorAll<HTMLButtonElement>('.app-menu-view')),
     themeToggle: byId<HTMLButtonElement>('theme-toggle'),
     metricsView: byId('metrics-view'),
@@ -212,7 +211,9 @@ export function getElements(): Elements {
 
     ridePhaseTop: byId('ride-phase-top'),
     ridePhaseName: byId('ride-phase-name'),
+    ridePhaseTargets: byId('ride-phase-targets'),
     ridePhaseCountdown: byId('ride-phase-countdown'),
+    ridePhaseNote: byId('ride-phase-note'),
     rideControls: byId('ride-controls'),
     rideCadenceTile: byId('ride-cadence-tile'),
     rideCadenceValue: byId('ride-cadence-value'),
@@ -228,11 +229,6 @@ export function getElements(): Elements {
     programPause: byId<HTMLButtonElement>('program-pause'),
     programStop: byId<HTMLButtonElement>('program-stop'),
 
-    programCountdown: byId('program-countdown'),
-    programCountdownNumber: byId('program-countdown-number'),
-    programCountdownNote: byId('program-countdown-note'),
-    programCountdownPhase: byId('program-countdown-phase'),
-    programCountdownCancel: byId<HTMLButtonElement>('program-countdown-cancel'),
     programFinish: byId('program-finish'),
     programFinishTitle: byId('program-finish-title'),
     programFinishStats: byId('program-finish-stats'),
@@ -462,6 +458,32 @@ function fillProgramsSummary(els: Elements, programView: ProgramView): void {
     return;
   }
 
+  if (programView.status === 'arming') {
+    const phase = programView.program.phases[0];
+    if (!phase) return;
+    const [resistanceLow, resistanceHigh] = resistanceBand(phase);
+
+    els.programsKind.hidden = false;
+    els.programsKind.textContent = 'Prepare';
+    els.programsPhaseTitle.textContent = 'Initial Adjustment';
+    els.programsTimer.textContent = formatDuration(
+      Math.max(0, Math.ceil(programView.countdownRemaining)),
+    );
+    els.programsTotal.textContent = `${formatDuration(programView.total)} left`;
+    els.programsProgress.style.width = '0%';
+    els.programsStateNote.textContent = programView.waitingForActivity
+      ? 'Start pedaling to begin'
+      : `Get ready for ${phase.title}`;
+    els.programsNext.textContent = `Next up: ${phase.title} · ${formatRpm(phase)}`;
+    els.programsTargetsText.textContent = `${phase.title} · cadence ${formatRpm(phase)} · resistance ${resistanceLow}–${resistanceHigh}`;
+    els.programsPause.disabled = true;
+    els.programsPause.dataset.state = 'running';
+    els.programsPause.setAttribute('aria-label', 'Pause program');
+    els.programsStop.dataset.state = 'running';
+    els.programsStop.setAttribute('aria-label', 'Stop program');
+    return;
+  }
+
   const position = programView.position;
   if (!position) return;
 
@@ -482,7 +504,7 @@ function fillProgramsSummary(els: Elements, programView: ProgramView): void {
   const paused = programView.status === 'auto-paused' || programView.status === 'manual-paused';
   els.programsPause.dataset.state = paused ? 'paused' : 'running';
   els.programsPause.setAttribute('aria-label', paused ? 'Resume program' : 'Pause program');
-  els.programsPause.disabled = programView.status === 'arming';
+  els.programsPause.disabled = false;
   els.programsStop.dataset.state = 'running';
   els.programsStop.setAttribute('aria-label', 'Stop program');
 }
@@ -530,12 +552,21 @@ function renderRideDashboard(
 ): void {
   const status = programView?.status;
   const position = active ? (programView?.position ?? null) : null;
-  const phase = position?.phase;
+  const adjusting = active && status === 'arming';
+  const phase = position?.phase ?? (adjusting ? programView?.program.phases[0] : undefined);
   const paused = status === 'auto-paused' || status === 'manual-paused';
 
-  const showTopPhase = active && position !== null && status !== 'arming' && status !== 'finished';
+  const showTopPhase = active && status !== 'finished' && phase !== undefined;
+  // The 10-second adjustment cue is for the initial adjustment and for later
+  // phases. The first phase follows that adjustment directly, so it would only
+  // repeat the same cue.
   const phaseStarting =
-    showTopPhase && status === 'running' && position !== null && position.phaseElapsed < 10;
+    showTopPhase &&
+    (adjusting ||
+      (status === 'running' &&
+        position !== null &&
+        position.index > 0 &&
+        position.phaseElapsed < 10));
   const phaseEnding =
     showTopPhase && status === 'running' && position !== null && position.phaseRemaining <= 10;
 
@@ -547,16 +578,25 @@ function renderRideDashboard(
       : phaseEnding
         ? 'ending'
         : '';
-  if (showTopPhase && position) {
-    els.ridePhaseName.textContent = `Phase: ${position.phase.title}`;
-    els.ridePhaseCountdown.textContent = formatDuration(
-      Math.max(0, Math.ceil(position.phaseRemaining)),
-    );
+  if (showTopPhase && phase) {
+    const [targetLow, targetHigh] = resistanceBand(phase);
+    els.ridePhaseName.textContent = adjusting
+      ? 'Phase: Initial Adjustment'
+      : `Phase: ${phase.title}`;
+    els.ridePhaseTargets.textContent = adjusting
+      ? `${phase.title} · Cadence ${formatRpm(phase)} · resistance ${targetLow}–${targetHigh}`
+      : `Cadence ${formatRpm(phase)} · resistance ${targetLow}–${targetHigh}`;
+    const remaining = adjusting
+      ? (programView?.countdownRemaining ?? 0)
+      : (position?.phaseRemaining ?? 0);
+    els.ridePhaseCountdown.textContent = formatDuration(Math.max(0, Math.ceil(remaining)));
+    els.ridePhaseNote.hidden = !adjusting || !programView?.waitingForActivity;
   }
 
-  const showControls = active && status !== 'arming' && status !== 'finished';
+  const showControls = active && status !== 'finished';
   els.rideControls.hidden = !showControls;
   if (showControls) {
+    els.programPause.hidden = adjusting;
     els.programPause.dataset.state = paused ? 'paused' : 'running';
     els.programPause.setAttribute('aria-label', paused ? 'Resume program' : 'Pause program');
   }
@@ -607,6 +647,9 @@ function renderRideDashboard(
   if (active && position) {
     els.rideTimeLabel.textContent = 'Program left';
     setValue(els.rideTimeValue, formatDuration(Math.max(0, Math.ceil(position.totalRemaining))));
+  } else if (adjusting && programView) {
+    els.rideTimeLabel.textContent = 'Program left';
+    setValue(els.rideTimeValue, formatDuration(programView.total));
   } else if (status === 'finished') {
     els.rideTimeLabel.textContent = 'Complete';
     setValue(els.rideTimeValue, '0:00');
@@ -628,13 +671,13 @@ function renderProgram(els: Elements, state: ViewState): void {
   els.programActive.hidden = !active;
 
   const position = programView?.position ?? null;
+  const activeIndex = status === 'arming' ? 0 : position?.index;
   for (let index = 0; index < timelineSegments.length; index += 1) {
-    const isActive = active && position?.index === index;
+    const isActive = active && activeIndex === index;
     timelineSegments[index].classList.toggle('active', isActive);
     planRows[index]?.classList.toggle('active', isActive);
   }
 
-  els.programCountdown.hidden = !riding || !active || status !== 'arming';
   els.programFinish.hidden = !riding || !active || status !== 'finished';
 
   if (active && programView) fillProgramsSummary(els, programView);
@@ -648,16 +691,6 @@ function renderProgram(els: Elements, state: ViewState): void {
     return;
   }
 
-  if (status === 'arming') {
-    els.programCountdownNumber.textContent = String(Math.max(1, Math.ceil(programView.countdownRemaining)));
-    els.programCountdownNote.textContent = programView.waitingForActivity
-      ? 'Start pedaling to begin'
-      : 'Starting in…';
-    els.programCountdownPhase.textContent = position
-      ? `${programView.program.name} · ${position.phase.title} · ${formatRpm(position.phase)}`
-      : '';
-  }
-
   if (status === 'finished') {
     els.programFinishTitle.textContent = programView.program.name;
     const distance = formatDistance(state.bike?.totalDistance);
@@ -668,7 +701,15 @@ function renderProgram(els: Elements, state: ViewState): void {
   }
 
   // Only phase changes and GO are announced; the ticking timer is silent.
-  if (status === 'running' && position) {
+  if (status === 'arming') {
+    if (lastAnnouncedStatus !== 'arming') {
+      const firstPhase = programView.program.phases[0];
+      els.programLive.textContent = firstPhase
+        ? `Initial adjustment. Get ready for ${firstPhase.title}, ${formatRpm(firstPhase)}.`
+        : 'Initial adjustment. Get ready.';
+      lastAnnouncedPhase = '';
+    }
+  } else if (status === 'running' && position) {
     const phaseKey = `${programView.program.id}:${position.index}`;
     if (lastAnnouncedStatus !== 'running') {
       els.programLive.textContent = `Go. ${position.phase.title}, ${formatRpm(position.phase)}.`;
