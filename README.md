@@ -164,7 +164,8 @@ The phase timeline is tappable: selecting a phase in the modal opens its time ra
 - **Effort → resistance:** effort 1–10 maps to the bike's 0–100 scale at ×10. Point efforts get a ±5 window (8/10 → 75–85); explicit ranges pass through (warm-up 3–4 → 30–40). The Sprint's cadence is open-ended (100–110+). Resistance is still the manual knob.
 - **Phase clock + ride deck:** `Phase: <name>`, the current cadence/resistance targets, and a big, unlabeled phase countdown are centered at the top. Phases after the first glow violet with an Adjust your cadence and resistance cue for 10 seconds; the final 10 seconds of a phase blink red. The bottom deck is transparent (no surface or outline) and has two rows: cadence, resistance, heart rate, and **Program left**; then power, speed, distance, and calories at equal size, all in a centered band. During the initial adjustment, the targets and cadence/resistance feedback already follow the first phase. Feedback under cadence and resistance is **green** on target or **amber and blinking** out of range (↑ Pedal faster / ↓ Ease off, ↑ Knob up / ↓ Knob down); the heart-rate number takes the five-zone colour; there are no goal bars or focus copy in the ride. Large icon-only Pause/Stop controls sit at the top right, with Sim beneath in mock mode. When paused, the pause icon blinks red; pressing it resumes. Stop opens a confirmation that warns the program progress will be lost. Free ride has a Reset control in their place.
 - **Auto-pause with the bike:** the program clock freezes 3 seconds after activity stops (bike idle or disconnected) and resumes automatically when pedaling returns. Manual Pause stays paused until the pause button or Stop. The clock also keeps running while you switch tabs.
-- **Finish:** a completion card with the program time plus session distance and calories. Done returns to Programs. No audio in this build; RPM-synced music is a separate future feature.
+- **Finish:** a large completion screen with a 0–100 **score**, grade, cadence/resistance on-target breakdown, program time, and frozen session distance/calories. Canvas confetti scales with the score (static for reduced motion). Done returns to Programs. No audio in this build; RPM-synced music is a separate future feature.
+- **Score:** one sample per active program second. Each sample is 50% cadence and 50% resistance: full credit inside the target band, fading linearly to zero over a 10 rpm / 10 resistance-level near-miss window. The 30-second Initial Adjustment, the first 10 seconds of each phase, and paused time are excluded. On-target percentages are strict time-in-band and are shown separately from the score.
 
 For quick testing, append `?programSpeed=30` to scale the program clock (the initial adjustment and phases) — useful with `?mock=1` to cycle through intervals and reach the finish in seconds.
 
@@ -236,9 +237,11 @@ src/
   ftms.ts        pure FTMS decoders (Indoor Bike Data, Training Status)
   hr-zones.ts    max heart rate (220 - age) and five-zone mapping
   program.ts     workout program data + phase/target helpers
+  program-score.ts near-miss cadence/resistance scoring
   ftms.test.ts   tests built from the Yesoul S3 packet fixtures
   hr-zones.test.ts
   program.test.ts
+  program-score.test.ts
   uuids.ts       UUID name tables
   util.ts        timeout/delay/hex helpers
 web/
@@ -247,6 +250,7 @@ web/
     main.ts      dashboard bootstrap and state
     ble.ts       Web Bluetooth connect + notifications
     program-player.ts program clock, initial adjustment, auto-pause
+    confetti.ts  score-scaled completion confetti
     road3d.ts    Three.js ride scene (curved road, poles, milestones)
     ride-scene.ts shared renderer interface
     mock.ts      ?mock=1 simulation panel

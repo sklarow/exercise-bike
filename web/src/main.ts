@@ -3,10 +3,12 @@ import './styles.css';
 import { mergeBikeState, type BikeState } from '../../src/ftms';
 import { maxHeartRate } from '../../src/hr-zones';
 import { CADENCE_HIIT, type WorkoutProgram } from '../../src/program';
+import { ProgramScorer } from '../../src/program-score';
 import { connectBike, isWebBluetoothSupported, type BikeConnection } from './ble';
+import { startConfetti } from './confetti';
 import { createMockController, type MockController } from './mock';
 import { loadAge } from './profile';
-import { ProgramPlayer } from './program-player';
+import { ProgramPlayer, type ProgramStatus, type ProgramView } from './program-player';
 import type { RideSceneHandle } from './ride-scene';
 import {
   getElements,
@@ -69,8 +71,13 @@ let view: ViewState = {
   unsupported: !supported,
 };
 
+let programScorer: ProgramScorer | undefined;
+let nextScoreSecond = 0;
+let lastProgramStatus: ProgramStatus | null = null;
+let celebrationStop: (() => void) | undefined;
+
 const programPlayer = new ProgramPlayer((program) => {
-  update({ program });
+  handleProgramChange(program);
 }, programSpeed);
 
 /** The bike counts as active while pedaling; the program follows it. */
@@ -186,6 +193,73 @@ function setMode(mode: ViewMode): void {
   } else {
     rideScene?.stop();
   }
+}
+
+function stopCelebration(): void {
+  celebrationStop?.();
+  celebrationStop = undefined;
+}
+
+function sampleProgramSeconds(limit: number): void {
+  if (!programScorer) return;
+  const cadence = view.bike?.instantaneousCadence;
+  const resistance = view.bike?.resistanceLevel;
+  while (nextScoreSecond < limit) {
+    programScorer.sampleAt(nextScoreSecond, cadence, resistance);
+    nextScoreSecond += 1;
+  }
+}
+
+function handleProgramChange(program: ProgramView | null): void {
+  const status = program?.status;
+
+  if (!program || !status || status === 'idle') {
+    programScorer = undefined;
+    nextScoreSecond = 0;
+    lastProgramStatus = null;
+    stopCelebration();
+    update({ program, programScore: undefined, programFinish: undefined });
+    return;
+  }
+
+  if (status === 'arming') {
+    stopCelebration();
+    if (lastProgramStatus !== 'arming' || !programScorer) {
+      programScorer = new ProgramScorer(program.program);
+      nextScoreSecond = 0;
+    }
+    update({ program, programScore: undefined, programFinish: undefined });
+  } else if (status === 'running') {
+    if (!programScorer) {
+      programScorer = new ProgramScorer(program.program);
+      nextScoreSecond = 0;
+    }
+    sampleProgramSeconds(Math.min(program.total, Math.floor(program.elapsed)));
+    update({ program });
+  } else if (status === 'finished') {
+    if (!programScorer) {
+      programScorer = new ProgramScorer(program.program);
+      nextScoreSecond = 0;
+    }
+    sampleProgramSeconds(program.total);
+
+    if (lastProgramStatus !== 'finished') {
+      const score = programScorer.result();
+      // Snapshot these now so the finish card stays fixed while the rider keeps
+      // rolling behind the overlay.
+      const finish = {
+        distance: view.bike?.totalDistance,
+        energy: view.bike?.totalEnergy,
+      };
+      update({ program, programScore: score, programFinish: finish });
+      stopCelebration();
+      celebrationStop = startConfetti(els.finishConfetti, score.score);
+    }
+  } else {
+    update({ program });
+  }
+
+  lastProgramStatus = status;
 }
 
 async function acquireWakeLock(): Promise<void> {

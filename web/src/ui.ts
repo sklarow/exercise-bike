@@ -17,12 +17,18 @@ import {
   type PhaseKind,
   type WorkoutPhase,
 } from '../../src/program';
+import type { ProgramScoreResult } from '../../src/program-score';
 import { loadAge, saveAge } from './profile';
 import type { ProgramView } from './program-player';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
 export type ActivityState = 'unknown' | 'idle' | 'riding';
 export type ViewMode = 'metrics' | 'programs' | 'ride';
+
+export interface ProgramFinishView {
+  distance?: number;
+  energy?: number;
+}
 
 export interface ViewState {
   connection: ConnectionState;
@@ -34,6 +40,8 @@ export interface ViewState {
   unsupported?: boolean;
   simulated?: boolean;
   program?: ProgramView | null;
+  programScore?: ProgramScoreResult;
+  programFinish?: ProgramFinishView;
 }
 
 export interface Elements {
@@ -134,6 +142,14 @@ export interface Elements {
   programFinishTitle: HTMLElement;
   programFinishStats: HTMLElement;
   programFinishDone: HTMLButtonElement;
+  finishConfetti: HTMLCanvasElement;
+  finishScore: HTMLElement;
+  finishGrade: HTMLElement;
+  finishCadence: HTMLElement;
+  finishResistance: HTMLElement;
+  finishCadenceBar: HTMLElement;
+  finishResistanceBar: HTMLElement;
+  finishScoreRing: SVGCircleElement;
   stopConfirm: HTMLElement;
   stopConfirmCancel: HTMLButtonElement;
   stopConfirmAccept: HTMLButtonElement;
@@ -141,10 +157,10 @@ export interface Elements {
 }
 
 export function getElements(): Elements {
-  const byId = <T extends HTMLElement>(id: string): T => {
+  const byId = <T extends Element = HTMLElement>(id: string): T => {
     const element = document.getElementById(id);
     if (!element) throw new Error(`Missing element #${id}`);
-    return element as T;
+    return element as unknown as T;
   };
 
   return {
@@ -245,6 +261,14 @@ export function getElements(): Elements {
     programFinishTitle: byId('program-finish-title'),
     programFinishStats: byId('program-finish-stats'),
     programFinishDone: byId<HTMLButtonElement>('program-finish-done'),
+    finishConfetti: byId<HTMLCanvasElement>('finish-confetti'),
+    finishScore: byId('finish-score'),
+    finishGrade: byId('finish-grade'),
+    finishCadence: byId('finish-cadence'),
+    finishResistance: byId('finish-resistance'),
+    finishCadenceBar: byId('finish-cadence-bar'),
+    finishResistanceBar: byId('finish-resistance-bar'),
+    finishScoreRing: byId<SVGCircleElement>('finish-score-ring'),
     stopConfirm: byId('stop-confirm'),
     stopConfirmCancel: byId<HTMLButtonElement>('stop-confirm-cancel'),
     stopConfirmAccept: byId<HTMLButtonElement>('stop-confirm-accept'),
@@ -448,6 +472,14 @@ function nextLabel(programView: ProgramView): string {
   return programView.next
     ? `Next up: ${programView.next.title} · ${formatRpm(programView.next)}`
     : 'Next up: finish';
+}
+
+function scoreGrade(score: number): string {
+  if (score >= 90) return 'Outstanding';
+  if (score >= 80) return 'Strong ride';
+  if (score >= 65) return 'Solid effort';
+  if (score >= 50) return 'Good work';
+  return 'Keep building';
 }
 
 /** Programs tab live panel; the ride has its own cockpit. */
@@ -711,11 +743,27 @@ function renderProgram(els: Elements, state: ViewState): void {
   }
 
   if (status === 'finished') {
+    const score = state.programScore;
+    const scoreValue = score?.score ?? 0;
+    const cadencePercent = score?.cadencePercent ?? 0;
+    const resistancePercent = score?.resistancePercent ?? 0;
+
     els.programFinishTitle.textContent = programView.program.name;
-    const distance = formatDistance(state.bike?.totalDistance);
+    els.finishScore.textContent = String(scoreValue);
+    els.finishGrade.textContent = scoreGrade(scoreValue);
+    els.finishCadence.textContent = `${cadencePercent}%`;
+    els.finishResistance.textContent = `${resistancePercent}%`;
+    els.finishCadenceBar.style.width = `${cadencePercent}%`;
+    els.finishResistanceBar.style.width = `${resistancePercent}%`;
+    els.finishScoreRing.style.setProperty('stroke-dashoffset', String(100 - scoreValue));
+
+    // Freeze the finish numbers at the moment the program completed; the
+    // rider may keep pedaling while reading the result.
+    const finish = state.programFinish;
+    const distance = formatDistance(finish?.distance);
     const distanceText = distance.value === '—' ? '—' : `${distance.value} ${distance.unit}`;
     const calories =
-      state.bike?.totalEnergy === undefined ? '—' : `${Math.round(state.bike.totalEnergy)} kcal`;
+      finish?.energy === undefined ? '—' : `${Math.round(finish.energy)} kcal`;
     els.programFinishStats.textContent = `${formatDuration(programView.total)} · ${distanceText} · ${calories}`;
   }
 

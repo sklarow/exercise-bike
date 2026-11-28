@@ -8,7 +8,7 @@
     "scan": "tsx src/index.ts scan",
     "dump": "tsx src/index.ts dump",
     "live": "tsx src/index.ts live",
-    "test": "node --import tsx --test src/ftms.test.ts src/hr-zones.test.ts src/program.test.ts",
+    "test": "node --import tsx --test src/ftms.test.ts src/hr-zones.test.ts src/program.test.ts src/program-score.test.ts",
     "typecheck": "tsc --noEmit",
     "typecheck:web": "tsc -p web/tsconfig.json --noEmit",
     "web:dev": "vite",
