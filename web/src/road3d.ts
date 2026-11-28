@@ -297,10 +297,10 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
       uniform vec3 groundColor;
       void main() {
         float h = normalize(vPosition).y;
-        vec3 sky = mix(horizonColor, topColor, smoothstep(0.0, 0.45, h));
+        vec3 sky = mix(horizonColor, topColor, smoothstep(0.0, 0.28, h));
         vec3 color = mix(groundColor, sky, smoothstep(-0.04, 0.02, h));
-        float glow = exp(-pow(h / 0.07, 2.0)) * 0.22 * step(0.0, h);
-        color += horizonColor * glow * 1.4;
+        float glow = exp(-pow(h / 0.05, 2.0)) * 0.16 * step(0.0, h);
+        color += horizonColor * glow * 0.5;
         gl_FragColor = vec4(color, 1.0);
       }
     `,
@@ -441,7 +441,9 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
         leftEdgeMaterial.color.set(primary);
         rightEdgeMaterial.color.set(secondary);
         poleMaterial.color.set(primary).multiplyScalar(0.65);
-        skyMaterial.uniforms.horizonColor.value.set(primary).multiplyScalar(0.35);
+        // Keep the sky tint well below the bloom threshold; the road and
+        // poles carry the full zone colour.
+        skyMaterial.uniforms.horizonColor.value.set(primary).multiplyScalar(0.12);
       } else {
         hasHeartRate = false;
         leftEdgeMaterial.color.set(0x3fdcff);
