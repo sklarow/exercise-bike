@@ -1,3 +1,4 @@
+import { WORKOUT_CONFIG } from '../config/workout.config';
 import {
   DISTANCE_FREE_WINDOW_M,
   distanceResistanceOnTarget,
@@ -9,12 +10,23 @@ import {
   type PhasePosition,
   type WorkoutPhase,
   type WorkoutProgram,
-} from '../../src/program';
+} from '../domain/workout';
+import {
+  ProgramScorer,
+  type ProgramScoreResult,
+} from '../domain/workout/scoring';
+import type { Cancelable, Clock } from '../ports/clock';
 
-export type ProgramStatus = 'idle' | 'arming' | 'running' | 'auto-paused' | 'manual-paused' | 'finished';
+export type WorkoutStatus =
+  | 'idle'
+  | 'arming'
+  | 'running'
+  | 'auto-paused'
+  | 'manual-paused'
+  | 'finished';
 
-export interface ProgramView {
-  status: ProgramStatus;
+export interface WorkoutSessionView {
+  status: WorkoutStatus;
   program: WorkoutProgram;
   /** Native program progress: active seconds for time, credited metres for distance. */
   progress: number;
@@ -27,6 +39,8 @@ export interface ProgramView {
   countdownRemaining: number;
   waitingForActivity: boolean;
   showTransition: boolean;
+  /** Time programs only: accumulated target score. */
+  score?: ProgramScoreResult;
   /** Distance programs only: the current segment's resistance target. */
   requiredResistance?: number;
   /** Distance programs only: progress is frozen until the target is matched. */
@@ -37,20 +51,21 @@ export interface ProgramView {
   nextResistance?: number;
 }
 
-const INITIAL_ADJUSTMENT_SECONDS = 30;
-const GRACE_MS = 3000;
-const TRANSITION_MS = 4000;
-const TICK_MS = 100;
-const MAX_DISTANCE_SAMPLE_M = 250;
+const INITIAL_ADJUSTMENT_SECONDS = WORKOUT_CONFIG.initialAdjustmentSeconds;
+const GRACE_MS = WORKOUT_CONFIG.autoPauseGraceMs;
+const TRANSITION_MS = WORKOUT_CONFIG.phaseTransitionMs;
+const TICK_MS = WORKOUT_CONFIG.tickMs;
+const MAX_DISTANCE_SAMPLE_M = WORKOUT_CONFIG.maxDistanceSampleM;
 
 /**
  * Program runner. Time programs advance by active seconds; distance programs
  * advance by credited distance only while the resistance exactly matches the
- * current segment. It never writes to the bike.
+ * current segment. It never writes to the bike and receives all time from the
+ * injected Clock.
  */
-export class ProgramPlayer {
+export class WorkoutSession {
   private program?: WorkoutProgram;
-  private status: ProgramStatus = 'idle';
+  private status: WorkoutStatus = 'idle';
   private progress = 0;
   private elapsed = 0;
   private countdown = INITIAL_ADJUSTMENT_SECONDS;
@@ -59,15 +74,22 @@ export class ProgramPlayer {
   private lastTick = 0;
   private phaseIndex = -1;
   private transitionUntil = 0;
-  private ticker?: number;
+  private ticker?: Cancelable;
   private rideDistance?: number;
   private lastRideDistance?: number;
   private latestResistance?: number;
+  private latestCadence?: number;
   private distanceWindowPending = false;
+  private scorer?: ProgramScorer;
+  private nextScoreSecond = 0;
   private readonly speed: number;
-  private readonly onChange: (view: ProgramView | null) => void;
+  private readonly onChange: (view: WorkoutSessionView | null) => void;
 
-  constructor(onChange: (view: ProgramView | null) => void, speed = 1) {
+  constructor(
+    onChange: (view: WorkoutSessionView | null) => void,
+    private readonly clock: Clock,
+    speed = 1,
+  ) {
     this.onChange = onChange;
     this.speed = Number.isFinite(speed) && speed > 0 ? speed : 1;
   }
@@ -75,21 +97,31 @@ export class ProgramPlayer {
   /** Called by the app on every telemetry/status update. */
   setActive(active: boolean): void {
     this.active = active;
-    if (active) this.lastActiveAt = performance.now();
+    if (active) this.lastActiveAt = this.clock.now();
   }
 
   /**
-   * Session-relative ride telemetry. Distance programs use both values; time
-   * programs ignore them.
+   * Session-relative ride telemetry. Distance programs use distance and
+   * resistance; time-program scoring uses cadence and resistance.
    */
-  setRideTelemetry(distanceM?: number, resistanceLevel?: number): void {
+  setRideTelemetry(
+    distanceM?: number,
+    resistanceLevel?: number,
+    cadenceRpm?: number,
+  ): void {
     this.latestResistance =
       resistanceLevel !== undefined && Number.isFinite(resistanceLevel)
         ? resistanceLevel
         : undefined;
+    this.latestCadence =
+      cadenceRpm !== undefined && Number.isFinite(cadenceRpm)
+        ? cadenceRpm
+        : undefined;
 
     const program = this.program;
-    if (!program || !isDistanceProgram(program) || this.status === 'finished') return;
+    if (!program || !isDistanceProgram(program) || this.status === 'finished') {
+      return;
+    }
 
     const distance =
       distanceM !== undefined && Number.isFinite(distanceM)
@@ -157,7 +189,7 @@ export class ProgramPlayer {
       const nextPosition = phaseAtDistance(program, this.progress);
       if (nextPosition && nextPosition.index !== this.phaseIndex) {
         this.phaseIndex = nextPosition.index;
-        this.transitionUntil = performance.now() + TRANSITION_MS;
+        this.transitionUntil = this.clock.now() + TRANSITION_MS;
       }
     }
 
@@ -180,7 +212,10 @@ export class ProgramPlayer {
     this.rideDistance = undefined;
     this.lastRideDistance = undefined;
     this.distanceWindowPending = false;
-    this.lastTick = performance.now();
+    this.scorer =
+      program.metric === 'time' ? new ProgramScorer(program) : undefined;
+    this.nextScoreSecond = 0;
+    this.lastTick = this.clock.now();
     this.ensureTicker();
     this.emit();
   }
@@ -194,7 +229,7 @@ export class ProgramPlayer {
   resume(): void {
     if (this.status !== 'manual-paused' && this.status !== 'auto-paused') return;
     this.status = this.isActiveNow() ? 'running' : 'auto-paused';
-    this.lastTick = performance.now();
+    this.lastTick = this.clock.now();
     if (this.status === 'running' && this.program && isDistanceProgram(this.program)) {
       this.beginDistanceWindow();
     }
@@ -211,6 +246,8 @@ export class ProgramPlayer {
     this.rideDistance = undefined;
     this.lastRideDistance = undefined;
     this.distanceWindowPending = false;
+    this.scorer = undefined;
+    this.nextScoreSecond = 0;
     this.clearTicker();
     this.onChange(null);
   }
@@ -222,18 +259,17 @@ export class ProgramPlayer {
 
   private ensureTicker(): void {
     if (this.ticker !== undefined) return;
-    this.ticker = window.setInterval(() => this.tick(), TICK_MS);
+    this.ticker = this.clock.every(TICK_MS, () => this.tick());
   }
 
   private clearTicker(): void {
-    if (this.ticker === undefined) return;
-    window.clearInterval(this.ticker);
+    this.ticker?.cancel();
     this.ticker = undefined;
   }
 
   /** Activity, or within the grace window after the last active signal. */
   private isActiveNow(): boolean {
-    return this.active || performance.now() - this.lastActiveAt < GRACE_MS;
+    return this.active || this.clock.now() - this.lastActiveAt < GRACE_MS;
   }
 
   private beginDistanceWindow(): void {
@@ -241,10 +277,23 @@ export class ProgramPlayer {
     this.distanceWindowPending = true;
   }
 
+  private advanceScore(limit: number): void {
+    if (!this.scorer) return;
+    while (this.nextScoreSecond < limit) {
+      this.scorer.sampleAt(
+        this.nextScoreSecond,
+        this.latestCadence,
+        this.latestResistance,
+      );
+      this.nextScoreSecond += 1;
+    }
+  }
+
   private finish(program: WorkoutProgram): void {
     const total = programLength(program);
     this.progress = total;
     this.status = 'finished';
+    this.advanceScore(total);
     this.clearTicker();
     this.emit();
   }
@@ -253,8 +302,11 @@ export class ProgramPlayer {
     const program = this.program;
     if (!program) return;
 
-    const now = performance.now();
-    const wallDt = Math.min(0.5, Math.max(0, (now - this.lastTick) / 1000));
+    const now = this.clock.now();
+    const wallDt = Math.min(
+      WORKOUT_CONFIG.maxTickDeltaSeconds,
+      Math.max(0, (now - this.lastTick) / 1000),
+    );
     const dt = wallDt * this.speed;
     this.lastTick = now;
 
@@ -292,6 +344,7 @@ export class ProgramPlayer {
       const total = programLength(program);
       this.elapsed = Math.min(total, this.elapsed + dt);
       this.progress = this.elapsed;
+      this.advanceScore(Math.min(total, Math.floor(this.elapsed)));
       if (this.elapsed >= total) {
         this.finish(program);
         return;
@@ -332,7 +385,9 @@ export class ProgramPlayer {
       : phaseAt(program, this.elapsed);
     const nextIndex = position ? position.index + 1 : -1;
     const next =
-      nextIndex >= 0 && nextIndex < program.phases.length ? program.phases[nextIndex] : null;
+      nextIndex >= 0 && nextIndex < program.phases.length
+        ? program.phases[nextIndex]
+        : null;
 
     let requiredResistance: number | undefined;
     let resistanceBlocked: boolean | undefined;
@@ -364,7 +419,9 @@ export class ProgramPlayer {
       next,
       countdownRemaining: Math.max(0, this.countdown),
       waitingForActivity: this.status === 'arming' && !this.isActiveNow(),
-      showTransition: this.status === 'running' && performance.now() < this.transitionUntil,
+      showTransition:
+        this.status === 'running' && this.clock.now() < this.transitionUntil,
+      score: this.scorer?.result(),
       requiredResistance,
       resistanceBlocked,
       freeTransition,

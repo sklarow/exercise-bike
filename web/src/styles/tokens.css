@@ -1,0 +1,459 @@
+/* Canonical design tokens. JS renderers read these values through theme/bridge. */
+html {
+  background: var(--plane);
+}
+
+:root {
+  color-scheme: light;
+  --plane: #f9f9f7;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-secondary: #52514e;
+  --ink-muted: #898781;
+  --border: rgba(11, 11, 11, 0.1);
+  --chip-bg: rgba(11, 11, 11, 0.05);
+  --accent: #2a78d6;
+  --accent-track: #cde2fb;
+  --good: #0ca30c;
+  --warning: #fab219;
+  --critical: #d03b3b;
+  --shadow: 0 1px 2px rgba(11, 11, 11, 0.04);
+  --white: #ffffff;
+  --black: #000000;
+
+  /* Typography */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-book: 550;
+  --font-weight-semibold: 600;
+  --font-weight-strong: 650;
+  --font-size-9: 9px;
+  --font-size-9-5: 9.5px;
+  --font-size-10: 10px;
+  --font-size-11: 11px;
+  --font-size-11-5: 11.5px;
+  --font-size-12: 12px;
+  --font-size-13: 13px;
+  --font-size-14: 14px;
+  --font-size-15: 15px;
+  --font-size-16: 16px;
+  --font-size-17: 17px;
+  --font-size-18: 18px;
+  --font-size-20: 20px;
+  --font-size-24: 24px;
+  --font-size-26: 26px;
+  --font-size-28: 28px;
+  --font-size-34: 34px;
+  --font-size-54: 54px;
+  --font-size-fluid-hero: clamp(56px, 18vw, 120px);
+  --font-size-fluid-hero-secondary: clamp(28px, 6vw, 44px);
+  --font-size-fluid-counter: clamp(22px, 2.2vw, 26px);
+  --font-size-fluid-section: clamp(30px, 3vw, 36px);
+  --font-size-fluid-ride-tablet: clamp(38px, 8vw, 48px);
+  --font-size-fluid-ride-phone: clamp(34px, 10vw, 42px);
+  --font-size-fluid-finish-stats-phone: clamp(22px, 6vw, 30px);
+  --font-size-fluid-phase-title: clamp(20px, 2.4vw, 28px);
+  --font-size-fluid-phase-target: clamp(14px, 1.6vw, 18px);
+  --font-size-fluid-phase-countdown: clamp(56px, 7vw, 84px);
+  --font-size-fluid-phase-note: clamp(13px, 1.4vw, 16px);
+  --font-size-fluid-ride-value: clamp(38px, 4.2vw, 54px);
+  --font-size-fluid-finish-title: clamp(24px, 3vw, 30px);
+  --font-size-fluid-finish-time: clamp(56px, 9vw, 88px);
+  --font-size-fluid-finish-score: clamp(64px, 9vw, 92px);
+  --font-size-fluid-finish-grade: clamp(18px, 2.3vw, 22px);
+  --font-size-fluid-finish-stats: clamp(26px, 4vw, 36px);
+  --font-size-em-placeholder: 0.55em;
+  --font-size-em-target: 1.15em;
+  --font-size-em-target-unit: 0.9em;
+  --font-size-em-symbol: 0.3em;
+  --font-size-em-symbol-wide: 0.34em;
+
+  /* Line height */
+  --leading-display: 0.85;
+  --leading-hero: 0.9;
+  --leading-countdown: 0.95;
+  --leading-none: 1;
+  --leading-tight: 1.05;
+  --leading-snug: 1.15;
+  --leading-compact: 1.2;
+  --leading-title: 1.25;
+  --leading-heading: 1.3;
+  --leading-body-snug: 1.4;
+  --leading-body: 1.45;
+  --leading-relaxed: 1.5;
+
+  /* Letter spacing */
+  --tracking-display: -0.05em;
+  --tracking-countdown: -0.045em;
+  --tracking-display-sm: -0.04em;
+  --tracking-heading: -0.03em;
+  --tracking-title: -0.02em;
+  --tracking-snug: -0.01em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.01em;
+  --tracking-wider: 0.02em;
+  --tracking-caps: 0.08em;
+  --tracking-caps-wide: 0.12em;
+
+  /* Spacing */
+  --space-1: 1px;
+  --space-2: 2px;
+  --space-3: 3px;
+  --space-4: 4px;
+  --space-5: 5px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-9: 9px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-15: 15px;
+  --space-16: 16px;
+  --space-18: 18px;
+  --space-20: 20px;
+  --space-22: 22px;
+  --space-24: 24px;
+  --space-26: 26px;
+  --space-28: 28px;
+  --space-30: 30px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-neg-1: -1px;
+  --space-neg-6: -6px;
+  --space-neg-8: -8px;
+  --space-fluid-page: clamp(16px, 3vw, 32px);
+  --space-fluid-gap: clamp(12px, 2vw, 20px);
+  --space-fluid-card: clamp(16px, 2.5vw, 28px);
+  --space-fluid-overlay: clamp(24px, 4vw, 40px);
+  --space-fluid-hud-x: clamp(18px, 2.5vw, 30px);
+
+  /* Shape */
+  --radius-6: 6px;
+  --radius-8: 8px;
+  --radius-10: 10px;
+  --radius-12: 12px;
+  --radius-14: 14px;
+  --radius-16: 16px;
+  --radius-18: 18px;
+  --radius-20: 20px;
+  --radius-22: 22px;
+  --radius-24: 24px;
+  --radius-26: 26px;
+  --radius-28: 28px;
+  --radius-32: 32px;
+  --radius-pill: 999px;
+  --radius-circle: 50%;
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-default: ease;
+  --ease-out: ease-out;
+  --ease-in-out: ease-in-out;
+  --ease-linear: linear;
+  --duration-theme: 200ms;
+  --duration-meter: 220ms;
+  --duration-color: 220ms;
+  --duration-hr: 300ms;
+  --duration-phase-in: 480ms;
+  --duration-phase-glow: 1.6s;
+  --duration-tip-in: 420ms;
+  --delay-tip-glow: 420ms;
+  --duration-tip-glow: 1.8s;
+  --duration-blink: 1.15s;
+  --duration-end-blink: 1s;
+  --duration-progress: 150ms;
+  --duration-score-pop: 520ms;
+  --duration-ring: 1s;
+  --duration-finish-bar: 900ms;
+
+  /* Layering */
+  --z-backdrop: -1;
+  --z-canvas: 0;
+  --z-app: 1;
+  --z-hud: 3;
+  --z-phase: 4;
+  --z-controls: 6;
+  --z-overlay: 40;
+  --z-finish-confetti: 0;
+  --z-finish-card: 1;
+  --z-sim: 50;
+  --z-menu: 60;
+  --z-menu-backdrop: 61;
+  --z-menu-toggle: 62;
+  --z-modal: 80;
+  --z-confirm: 90;
+
+  /* Borders and focus */
+  --border-width: 1px;
+  --border-width-strong: 2px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring-offset-tight: 1px;
+
+  /* Effects */
+  --blur-dialog: 4px;
+  --blur-finish: 5px;
+  --blur-menu: 8px;
+  --blur-sim: 14px;
+
+  /* Layout */
+  --layout-safe-top: max(12px, env(safe-area-inset-top));
+  --layout-header-offset: 100px;
+  --layout-menu-offset: 96px;
+  --layout-sim-offset: 82px;
+  --layout-sim-panel-offset: 132px;
+  --layout-menu-reserved: 112px;
+  --layout-sim-reserved: 148px;
+  --layout-content-width: 1100px;
+  --layout-ride-metrics-width: 660px;
+  --layout-menu-width: 416px;
+  --layout-sim-width: 320px;
+  --layout-overlay-width: 640px;
+  --layout-modal-width: 720px;
+  --layout-confirm-width: 400px;
+  --layout-modal-max-height: min(86dvh, 780px);
+  --layout-program-card-min: 260px;
+  --layout-program-card-max: 340px;
+  --layout-score-dial: clamp(168px, 32vw, 200px);
+  --layout-score-dial-phone: 152px;
+  --layout-finish-button-min-width: 200px;
+  --layout-modal-start-max: 280px;
+  --layout-ride-top-fade-height: 150px;
+  --layout-program-plan-cols: 82px minmax(0, 1.7fr) 92px 112px;
+  --layout-program-plan-cols-distance: 108px minmax(0, 1fr) 124px;
+
+  /* Component sizing */
+  --control-size-xs: 40px;
+  --control-size-sm: 44px;
+  --control-size-md: 48px;
+  --control-size-lg: 56px;
+  --control-size-xl: 60px;
+  --program-more-height: 52px;
+  --program-start-height: 58px;
+  --icon-size-xs: 8px;
+  --icon-size-sm: 10px;
+  --icon-size-md: 24px;
+  --icon-size-lg: 36px;
+  --icon-size-xl: 42px;
+  --menu-toggle-size: 88px;
+  --ride-control-size: 72px;
+  --ride-control-size-phone: 68px;
+  --ride-control-icon-size: 36px;
+  --ride-control-icon-size-phone: 34px;
+  --progress-height: 6px;
+  --meter-height: 8px;
+  --timeline-height: 44px;
+  --timeline-min-segment: 18px;
+  --hero-min-height: 180px;
+  --badge-min-height: 22px;
+  --ride-avg-min-height: 16px;
+  --ride-avg-secondary-min-height: 14px;
+  --ride-note-min-height: 24px;
+  --view-toggle-min-width: 76px;
+  --connect-min-width: 124px;
+  --age-input-width: 76px;
+  --score-ring-width: 9;
+  --sim-close-size: 32px;
+  --sim-check-size: 20px;
+
+  /* Immersive ride surface */
+  --ride-on-surface: #e6e0e9;
+  --ride-on-variant: #cac4d0;
+  --ride-accent: #a9c7ff;
+  --ride-accent-container: #253346;
+  --ride-green: #8bd5a3;
+  --ride-green-container: rgba(80, 180, 120, 0.14);
+  --ride-amber: #ffd27a;
+  --ride-amber-container: rgba(255, 193, 7, 0.13);
+  --ride-error: #ffb4ab;
+  --ride-text: #ffffff;
+  --ride-text-secondary: #d8ecff;
+  --ride-battery: #b9d7f2;
+  --ride-button: #eaf6ff;
+  --ride-button-ink: #071018;
+  --ride-violet: #e9d5ff;
+  --ride-violet-border: rgba(192, 132, 252, 0.5);
+  --ride-violet-container: rgba(88, 28, 135, 0.32);
+  --ride-scrim: rgba(3, 6, 12, 0.55);
+  --ride-panel: rgba(6, 10, 20, 0.92);
+  --ride-canvas-bg: #05070f;
+  --ride-placeholder: rgba(220, 238, 255, 0.45);
+  --ride-top-fade: linear-gradient(
+    to bottom,
+    rgba(4, 6, 13, 0.82),
+    rgba(4, 6, 13, 0)
+  );
+  --ride-chip-surface: rgba(255, 255, 255, 0.1);
+  --ride-control-surface: rgba(255, 255, 255, 0.08);
+  --ride-control-border: rgba(255, 255, 255, 0.16);
+  --ride-soft-surface: rgba(255, 255, 255, 0.05);
+  --ride-danger-container: rgba(255, 90, 90, 0.14);
+  --ride-phase-name: rgba(230, 224, 233, 0.9);
+  --ride-phase-target: rgba(230, 224, 233, 0.82);
+  --ride-phase-unit: rgba(230, 224, 233, 0.7);
+  --ride-phase-divider: rgba(230, 224, 233, 0.32);
+  --text-shadow-phase-name: 0 2px 20px rgba(0, 0, 0, 0.6);
+  --text-shadow-phase-target: 0 1px 16px rgba(0, 0, 0, 0.65);
+  --text-shadow-phase-value:
+    0 0 12px rgba(192, 132, 252, 0.6),
+    0 1px 16px rgba(0, 0, 0, 0.65);
+  --text-shadow-countdown: 0 2px 30px rgba(0, 0, 0, 0.6);
+  --text-shadow-phase-tip: 0 0 14px rgba(192, 132, 252, 0.9);
+  --text-shadow-countdown-start:
+    0 0 16px rgba(192, 132, 252, 0.9),
+    0 0 44px rgba(147, 51, 234, 0.7),
+    0 2px 30px rgba(0, 0, 0, 0.6);
+  --text-shadow-countdown-end:
+    0 0 16px rgba(255, 100, 100, 0.8),
+    0 0 40px rgba(208, 59, 59, 0.55),
+    0 2px 30px rgba(0, 0, 0, 0.6);
+  --text-shadow-phase-note:
+    0 0 16px rgba(255, 193, 7, 0.45),
+    0 1px 16px rgba(0, 0, 0, 0.65);
+  --text-shadow-ride: 0 1px 14px rgba(0, 0, 0, 0.6);
+  --text-shadow-ride-large: 0 2px 24px rgba(0, 0, 0, 0.55);
+  --text-shadow-ride-secondary: 0 2px 18px rgba(0, 0, 0, 0.55);
+  --glow-violet-clear: 0 0 0 rgba(168, 85, 247, 0);
+  --glow-violet-pulse: 0 0 24px rgba(168, 85, 247, 0.35);
+
+  /* Shared overlays and dialogs */
+  --overlay-scrim: rgba(3, 6, 12, 0.55);
+  --overlay-card: rgba(6, 10, 20, 0.92);
+  --overlay-border: rgba(140, 220, 255, 0.28);
+  --overlay-kicker: #9fd0f5;
+  --overlay-title: #f5f3ff;
+  --overlay-label: rgba(230, 224, 233, 0.72);
+  --overlay-label-soft: rgba(230, 224, 233, 0.75);
+  --overlay-soft-surface: rgba(255, 255, 255, 0.06);
+  --overlay-strong-surface: rgba(255, 255, 255, 0.1);
+  --overlay-soft-border: rgba(255, 255, 255, 0.08);
+  --overlay-strong-border: rgba(255, 255, 255, 0.22);
+  --overlay-ring-track: rgba(255, 255, 255, 0.12);
+  --overlay-score: #c084fc;
+  --overlay-score-glow: 0 0 28px rgba(192, 132, 252, 0.45);
+  --overlay-ring-glow: 0 0 12px rgba(192, 132, 252, 0.7);
+  --overlay-bar: linear-gradient(90deg, #c084fc, #3fdcff);
+  --overlay-text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+  --shadow-overlay: 0 24px 80px rgba(0, 0, 0, 0.45);
+  --shadow-finish: 0 30px 80px rgba(0, 0, 0, 0.5);
+  --shadow-menu: 0 24px 70px rgba(0, 0, 0, 0.35);
+  --menu-ride-surface: rgba(8, 14, 26, 0.82);
+  --menu-ride-border: rgba(255, 255, 255, 0.18);
+  --menu-ride-backdrop: rgba(3, 6, 12, 0.32);
+  --critical-hover: color-mix(in srgb, var(--critical) 88%, #000);
+
+  /* Dev-only simulation surface */
+  --dev-surface: rgba(8, 14, 26, 0.9);
+  --dev-panel: rgba(7, 12, 22, 0.94);
+  --dev-border: rgba(140, 220, 255, 0.3);
+  --dev-border-soft: rgba(140, 220, 255, 0.35);
+  --dev-text: #eaf6ff;
+  --dev-text-secondary: #d8ecff;
+  --dev-text-soft: rgba(220, 238, 255, 0.75);
+  --dev-text-medium: rgba(220, 238, 255, 0.8);
+  --dev-text-muted: rgba(220, 238, 255, 0.5);
+  --dev-accent: #3987e5;
+  --dev-muted: #898781;
+  --dev-control-border: rgba(255, 255, 255, 0.18);
+  --shadow-dev: 0 20px 60px rgba(0, 0, 0, 0.45);
+
+  /* Semantic color mixes */
+  --menu-view-hover: color-mix(in srgb, var(--accent) 8%, var(--chip-bg));
+  --menu-view-active-border: color-mix(
+    in srgb,
+    var(--accent) 45%,
+    transparent
+  );
+  --menu-view-active-surface: color-mix(
+    in srgb,
+    var(--accent) 13%,
+    var(--surface)
+  );
+  --menu-install-border: color-mix(in srgb, var(--accent) 35%, var(--border));
+  --menu-install-surface: color-mix(
+    in srgb,
+    var(--accent) 10%,
+    var(--surface)
+  );
+  --menu-install-hover: color-mix(
+    in srgb,
+    var(--accent) 16%,
+    var(--surface)
+  );
+  --program-active-border: color-mix(
+    in srgb,
+    var(--accent) 40%,
+    var(--border)
+  );
+  --program-pause-surface: color-mix(
+    in srgb,
+    var(--critical) 12%,
+    transparent
+  );
+  --program-done-surface: color-mix(
+    in srgb,
+    var(--good) 12%,
+    transparent
+  );
+  --program-timeline-interval: color-mix(
+    in srgb,
+    var(--accent) 34%,
+    transparent
+  );
+
+  /* Heart-rate zones */
+  --hr-zone-1: #5bc8ff;
+  --hr-zone-2: #2fd66f;
+  --hr-zone-3: #ffe14d;
+  --hr-zone-4: #ff9a3d;
+  --hr-zone-5: #ff4d4d;
+  --hr-zone-muted: #898781;
+
+  /* WebGL scene palette (always dark; consumed by Three via theme bridge) */
+  --render-scene-bg: #03040a;
+  --render-scene-fog: #03040a;
+  --render-road: #141d33;
+  --render-neon-left: #3fdcff;
+  --render-neon-right: #ff4fd8;
+  --render-sky-top: #02030a;
+  --render-sky-horizon: #1b3a6b;
+  --render-sky-ground: #03050a;
+  --render-star: #bfdfff;
+  --render-pole: #2a9ec0;
+  --render-streak: #3fdcff;
+  --render-sign-major: #e8c76a;
+  --render-sign-minor: #cfe7f5;
+  --render-sign-default: #9fdcff;
+  --render-sign-surface: rgba(4, 8, 16, 0.88);
+  --render-milestone-pole: #ffffff;
+  --render-ground-fine: #267f95;
+  --render-ground-major: #7c53c9;
+  --render-monolith-a: #39b4d0;
+  --render-monolith-b: #a06dff;
+  --render-base: #ffffff;
+
+  /* Confetti and celebratory accents */
+  --confetti-1: #c084fc;
+  --confetti-2: #e9d5ff;
+  --confetti-3: #3fdcff;
+  --confetti-4: #ffd27a;
+  --confetti-5: #8bd5a3;
+  --confetti-6: #ff4fd8;
+  --confetti-7: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --plane: #0d0d0d;
+  --surface: #1a1a19;
+  --ink: #ffffff;
+  --ink-secondary: #c3c2b7;
+  --ink-muted: #898781;
+  --border: rgba(255, 255, 255, 0.1);
+  --chip-bg: rgba(255, 255, 255, 0.07);
+  --accent: #3987e5;
+  --accent-track: #104281;
+  --shadow: none;
+}

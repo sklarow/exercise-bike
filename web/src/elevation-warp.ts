@@ -8,7 +8,10 @@
 import * as THREE from 'three';
 import type { WebGLProgramParametersWithUniforms } from 'three';
 
-import { ELEVATION_FADE_END, ELEVATION_FADE_START } from '../../src/grade';
+import {
+  ELEVATION_FADE_END,
+  ELEVATION_FADE_START,
+} from '../../src/domain/elevation/grade';
 
 export interface ElevationWarp {
   grade: { value: number };

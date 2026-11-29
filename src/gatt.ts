@@ -1,10 +1,12 @@
 import type { Characteristic, Descriptor, Peripheral, Service } from '@stoprocent/noble';
 
-import { decodeTrainingStatus } from './ftms';
+import { CLI_CONFIG } from './config/cli.config';
+import { FTMS_PROTOCOL } from './config/protocol.config';
+import { decodeTrainingStatus } from './domain/telemetry/decoder';
 import { characteristicName, descriptorName, normalizeUuid, serviceName } from './uuids';
 import { errorMessage, hex, withTimeout } from './util';
 
-const READ_TIMEOUT_MS = 5_000;
+const READ_TIMEOUT_MS = CLI_CONFIG.gattReadTimeoutMs;
 
 const MACHINE_FEATURES = [
   'Average Speed',
@@ -202,7 +204,11 @@ export async function dumpGatt(peripheral: Peripheral): Promise<void> {
 function printSummary(services: Service[], values: Map<string, Buffer>): void {
   const serviceUuids = new Set(services.map((service) => normalizeUuid(service.uuid)));
   console.log('Summary');
-  console.log(`  FTMS service (0x1826):      ${serviceUuids.has('1826') ? 'yes' : 'no'}`);
+  console.log(
+    `  FTMS service (0x${FTMS_PROTOCOL.serviceUuid16}):      ${
+      serviceUuids.has(FTMS_PROTOCOL.serviceUuid16) ? 'yes' : 'no'
+    }`,
+  );
   console.log(`  Yesoul legacy (0xFFF0):     ${serviceUuids.has('fff0') ? 'yes' : 'no'}`);
 
   const manufacturer = values.get('2a29');
@@ -230,7 +236,7 @@ function printSummary(services: Service[], values: Map<string, Buffer>): void {
     if (value) console.log(`  ${label.padEnd(28)}${describeValue(uuid, value)}`);
   }
 
-  if (serviceUuids.has('1826') && !values.has('2acc')) {
+  if (serviceUuids.has(FTMS_PROTOCOL.serviceUuid16) && !values.has('2acc')) {
     console.log('  (FTMS Feature characteristic is present but was not readable)');
   }
 }

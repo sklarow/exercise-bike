@@ -1,40 +1,49 @@
 import './styles.css';
 
-import { mergeBikeState, type BikeState } from '../../src/ftms';
-import { gradeForPhase, gradeFromResistance } from '../../src/grade';
-import { maxHeartRate } from '../../src/hr-zones';
+import { TELEMETRY_CONFIG } from '../../src/config/telemetry.config';
+import { WORKOUT_CONFIG } from '../../src/config/workout.config';
+import { gradeForPhase, gradeFromResistance } from '../../src/domain/elevation/grade';
+import { maxHeartRate } from '../../src/domain/metrics/heart-rate';
 import {
   isDistanceProgram,
   PROGRAMS,
   type WorkoutProgram,
-} from '../../src/program';
-import { ProgramScorer } from '../../src/program-score';
-import { RollingAverage } from '../../src/rolling-average';
-import { SessionAverages } from '../../src/session-averages';
-import { connectBike, isWebBluetoothSupported, type BikeConnection } from './ble';
+} from '../../src/domain/workout';
+import type { TelemetryActivity } from '../../src/ports/telemetry-source';
+import {
+  SessionTracker,
+  type SessionSnapshot,
+} from '../../src/services/session-tracker';
+import { ProfileService } from '../../src/services/profile';
+import { TelemetryController } from '../../src/services/telemetry-controller';
+import {
+  WorkoutSession,
+  type WorkoutSessionView,
+  type WorkoutStatus,
+} from '../../src/services/workout-session';
+import { createLocalStorageAppStorage } from './adapters/local-storage';
+import { createTelemetrySource } from './app/telemetry-source-factory';
 import { startConfetti } from './confetti';
-import { createMockController, type MockController } from './mock';
-import { loadAge } from './profile';
-import { ProgramPlayer, type ProgramStatus, type ProgramView } from './program-player';
+import { APP_CONFIG, QUERY_PARAMS } from './config/app.config';
+import { isWebBluetoothSupported } from './platform/bluetooth-support';
+import { browserClock } from './platform/clock';
 import type { RideSceneHandle } from './ride-scene';
+import { Store } from './state/store';
+import { ThemeController } from './theme/controller';
 import {
   getElements,
-  hasSavedDevice,
   initProfile,
   initProgramUI,
-  initTheme,
   populateProgramModal,
   render,
   resetProgramDetails,
   renderHint,
   setConnectButton,
-  toggleTheme,
   updateThemeButtonLabel,
   type ViewMode,
   type ViewState,
 } from './ui';
-
-const DEVICE_KEY = 'yesoul-device-id';
+import { SimulationPanel } from './ui/simulation-panel';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -42,10 +51,67 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const els = getElements();
-initTheme();
-initProfile(els);
+const supported = isWebBluetoothSupported();
+const appStorage = createLocalStorageAppStorage();
+const profile = new ProfileService(appStorage);
+const theme = new ThemeController(appStorage);
+theme.init();
+
+const params = new URLSearchParams(window.location.search);
+const enabled = APP_CONFIG.enabledQueryValue;
+const mockEnabled =
+  params.get(QUERY_PARAMS.mock) === enabled ||
+  params.get(QUERY_PARAMS.demo) === enabled;
+const rawProgramSpeed = Number(params.get(QUERY_PARAMS.programSpeed));
+const programSpeed =
+  Number.isFinite(rawProgramSpeed) && rawProgramSpeed > 0
+    ? rawProgramSpeed
+    : APP_CONFIG.defaultProgramSpeed;
+
+const viewStore = new Store<ViewState>({
+  connection: 'disconnected',
+  activity: 'unknown',
+  mode: 'ride',
+  unsupported: !supported,
+  maxHeartRate: maxHeartRate(profile.getAge()),
+  savedDevice: appStorage.loadDeviceId() !== undefined,
+});
+const view = (): ViewState => viewStore.get();
+viewStore.subscribe(() => refresh());
+
+const sessionTracker = new SessionTracker(browserClock);
+let wakeLock: WakeLockSentinel | undefined;
+let simulationPanel: SimulationPanel | undefined;
+
+let lastProgramStatus: WorkoutStatus | null = null;
+let celebrationStop: (() => void) | undefined;
+
+const programPlayer = new WorkoutSession(
+  (program) => {
+    handleProgramChange(program);
+  },
+  browserClock,
+  programSpeed,
+);
+
+const telemetry = new TelemetryController(sessionTracker, {
+  onSnapshot: (snapshot, activity) => applySession(snapshot, activity),
+  onActivity: (activity) => {
+    update({ activity });
+    programPlayer.setActive(isActivityActive());
+  },
+  onBattery: (level) => update({ battery: level }),
+  onDisconnected: () => handleTelemetryDisconnected(),
+  onDiagnostic: (message, error) => console.info(message, error),
+  onError: (error, fatal) => {
+    console.warn(error);
+    if (fatal) update({ error: errorMessage(error) });
+  },
+});
+
+initProfile(els, profile, (maxHr) => update({ maxHeartRate: maxHr }));
 initProgramUI(els);
-updateThemeButtonLabel(els.themeToggle);
+updateThemeButtonLabel(els.themeToggle, theme);
 
 function webglAvailable(): boolean {
   try {
@@ -59,44 +125,15 @@ function webglAvailable(): boolean {
 const rideCanvas = document.getElementById('ride-canvas');
 let rideScene: RideSceneHandle | undefined;
 
-const supported = isWebBluetoothSupported();
-const params = new URLSearchParams(window.location.search);
-const mockEnabled = params.get('mock') === '1' || params.get('demo') === '1';
-const rawProgramSpeed = Number(params.get('programSpeed'));
-const programSpeed = Number.isFinite(rawProgramSpeed) && rawProgramSpeed > 0 ? rawProgramSpeed : 1;
-
-let connection: BikeConnection | undefined;
-let bikeState: BikeState | undefined;
-const TELEMETRY_AVERAGE_MS = 3000;
-const cadenceAverage = new RollingAverage(TELEMETRY_AVERAGE_MS);
-const speedAverage = new RollingAverage(TELEMETRY_AVERAGE_MS);
-const sessionAverages = new SessionAverages();
-let sessionOffsets = { elapsed: 0, distance: 0, energy: 0 };
-let lastRawCounters = { elapsed: 0, distance: 0, energy: 0 };
-let wakeLock: WakeLockSentinel | undefined;
-let mock: MockController | undefined;
-let simulating = false;
-let view: ViewState = {
-  connection: 'disconnected',
-  activity: 'unknown',
-  mode: 'ride',
-  unsupported: !supported,
-};
-
-let programScorer: ProgramScorer | undefined;
-let nextScoreSecond = 0;
-let lastProgramStatus: ProgramStatus | null = null;
-let celebrationStop: (() => void) | undefined;
-
-const programPlayer = new ProgramPlayer((program) => {
-  handleProgramChange(program);
-}, programSpeed);
-
 /** The bike counts as active while pedaling; the program follows it. */
 function isActivityActive(): boolean {
-  if (simulating) return view.activity === 'riding';
-  if (!connection) return false;
-  return view.activity === 'riding' || (bikeState?.instantaneousCadence ?? 0) > 0.5;
+  const state = view();
+  if (state.connection !== 'connected') return false;
+  return (
+    state.activity === 'riding' ||
+    (state.bike?.instantaneousCadence ?? 0) >
+      TELEMETRY_CONFIG.activityCadenceRpm
+  );
 }
 
 function errorMessage(error: unknown): string {
@@ -104,14 +141,14 @@ function errorMessage(error: unknown): string {
 }
 
 function refresh(): void {
-  render(els, view);
-  setConnectButton(els, view);
-  renderHint(els, view);
+  const state = view();
+  render(els, state);
+  setConnectButton(els, state);
+  renderHint(els, state);
 }
 
 function update(patch: Partial<ViewState>): void {
-  view = { ...view, ...patch };
-  refresh();
+  viewStore.update(patch);
 }
 
 function setMenuOpen(open: boolean): void {
@@ -128,18 +165,19 @@ function setMenuOpen(open: boolean): void {
 }
 
 function currentRideGrade(): number {
-  if (view.program) {
-    const phases = view.program.program.phases;
+  const program = view().program;
+  if (program) {
+    const phases = program.program.phases;
     const phase =
-      view.program.position?.phase ??
-      (view.program.status === 'finished'
+      program.position?.phase ??
+      (program.status === 'finished'
         ? phases[phases.length - 1]
         : phases[0]);
     return phase ? gradeForPhase(phase) : 0;
   }
 
-  if (view.connection !== 'connected') return 0;
-  return gradeFromResistance(view.bike?.resistanceLevel);
+  if (view().connection !== 'connected') return 0;
+  return gradeFromResistance(view().bike?.resistanceLevel);
 }
 
 function feedRideGrade(): void {
@@ -148,119 +186,52 @@ function feedRideGrade(): void {
 
 function feedRideScene(): void {
   rideScene?.setMotion(
-    view.bike?.instantaneousSpeed ?? 0,
-    view.bike?.instantaneousCadence ?? 0,
-    view.bike?.totalDistance,
+    view().bike?.instantaneousSpeed ?? 0,
+    view().bike?.instantaneousCadence ?? 0,
+    view().bike?.totalDistance,
   );
-  rideScene?.setHeartRate(view.bike?.heartRate, maxHeartRate(loadAge()));
+  rideScene?.setHeartRate(view().bike?.heartRate, maxHeartRate(profile.getAge()));
   feedRideGrade();
 }
 
 function resetRideScene(): void {
   rideScene?.setMotion(0, 0);
-  rideScene?.setHeartRate(undefined, maxHeartRate(loadAge()));
+  rideScene?.setHeartRate(undefined, maxHeartRate(profile.getAge()));
   rideScene?.setGrade(0);
 }
 
-function sessionValue(value: number | undefined, offset: number): number | undefined {
-  if (value === undefined) return undefined;
-  return Math.max(0, value - offset);
-}
-
-/** Keep the app's elapsed/distance/calories relative to a reset point. */
-function sessionBike(): BikeState | undefined {
-  if (!bikeState) return undefined;
-  const smoothedCadence = cadenceAverage.value();
-  const smoothedSpeed = speedAverage.value();
-  return {
-    ...bikeState,
-    instantaneousCadence:
-      smoothedCadence === undefined
-        ? bikeState.instantaneousCadence
-        : Math.round(smoothedCadence),
-    instantaneousSpeed:
-      smoothedSpeed === undefined ? bikeState.instantaneousSpeed : smoothedSpeed,
-    elapsedTime: sessionValue(bikeState.elapsedTime, sessionOffsets.elapsed),
-    totalDistance: sessionValue(bikeState.totalDistance, sessionOffsets.distance),
-    totalEnergy: sessionValue(bikeState.totalEnergy, sessionOffsets.energy),
-  };
-}
-
-function sampleTelemetryAverage(): void {
-  if (bikeState?.instantaneousCadence !== undefined) {
-    cadenceAverage.push(bikeState.instantaneousCadence, performance.now());
-  }
-  if (bikeState?.instantaneousSpeed !== undefined) {
-    speedAverage.push(bikeState.instantaneousSpeed, performance.now());
-  }
-}
-
-function resetTelemetryAverage(): void {
-  cadenceAverage.reset();
-  speedAverage.reset();
-}
-
-function noteRawCounters(): void {
-  if (!bikeState) return;
-  if (bikeState.elapsedTime !== undefined) {
-    if (bikeState.elapsedTime < lastRawCounters.elapsed) sessionOffsets.elapsed = 0;
-    lastRawCounters.elapsed = bikeState.elapsedTime;
-  }
-  if (bikeState.totalDistance !== undefined) {
-    if (bikeState.totalDistance < lastRawCounters.distance) sessionOffsets.distance = 0;
-    lastRawCounters.distance = bikeState.totalDistance;
-  }
-  if (bikeState.totalEnergy !== undefined) {
-    if (bikeState.totalEnergy < lastRawCounters.energy) sessionOffsets.energy = 0;
-    lastRawCounters.energy = bikeState.totalEnergy;
-  }
-}
-
-/** Re-render telemetry using the current session offsets. */
-function syncBike(activity?: 'riding' | 'idle'): void {
-  noteRawCounters();
-  const session = sessionBike();
-  if (session) {
-    sessionAverages.sample(
-      {
-        cadence: session.instantaneousCadence,
-        resistance: session.resistanceLevel,
-        heartRate: session.heartRate,
-        speedKmh: session.instantaneousSpeed,
-        energyKcal: session.totalEnergy,
-      },
-      performance.now(),
-    );
-  }
-  const averages = sessionAverages.value();
-  update(
-    activity
-      ? { bike: session, averages, activity }
-      : { bike: session, averages },
+function applySession(
+  snapshot: SessionSnapshot | undefined,
+  activity?: TelemetryActivity,
+): void {
+  update({
+    bike: snapshot?.bike,
+    averages: snapshot?.averages,
+    ...(activity ? { activity } : {}),
+  });
+  programPlayer.setActive(
+    activity ? activity === 'riding' : isActivityActive(),
   );
-  programPlayer.setActive(isActivityActive());
-  programPlayer.setRideTelemetry(session?.totalDistance, session?.resistanceLevel);
+  programPlayer.setRideTelemetry(
+    snapshot?.bike.totalDistance,
+    snapshot?.bike.resistanceLevel,
+    snapshot?.bike.instantaneousCadence,
+  );
   feedRideScene();
 }
 
 function resetSessionStats(includeElapsed = false): void {
-  sessionOffsets = {
-    elapsed: includeElapsed ? (bikeState?.elapsedTime ?? 0) : sessionOffsets.elapsed,
-    distance: bikeState?.totalDistance ?? 0,
-    energy: bikeState?.totalEnergy ?? 0,
-  };
-  sessionAverages.reset();
-  syncBike();
+  applySession(
+    sessionTracker.resetStats(telemetry.rawState, includeElapsed),
+  );
 }
 
 function clearSessionStats(): void {
-  sessionOffsets = { elapsed: 0, distance: 0, energy: 0 };
-  lastRawCounters = { elapsed: 0, distance: 0, energy: 0 };
-  sessionAverages.reset();
+  sessionTracker.clear();
 }
 
 function setMode(mode: ViewMode): void {
-  if (view.mode === mode) return;
+  if (view().mode === mode) return;
   update({ mode });
   if (mode === 'ride') {
     feedRideScene();
@@ -275,22 +246,10 @@ function stopCelebration(): void {
   celebrationStop = undefined;
 }
 
-function sampleProgramSeconds(limit: number): void {
-  if (!programScorer) return;
-  const cadence = view.bike?.instantaneousCadence;
-  const resistance = view.bike?.resistanceLevel;
-  while (nextScoreSecond < limit) {
-    programScorer.sampleAt(nextScoreSecond, cadence, resistance);
-    nextScoreSecond += 1;
-  }
-}
-
-function handleProgramChange(program: ProgramView | null): void {
+function handleProgramChange(program: WorkoutSessionView | null): void {
   const status = program?.status;
 
   if (!program || !status || status === 'idle') {
-    programScorer = undefined;
-    nextScoreSecond = 0;
     lastProgramStatus = null;
     stopCelebration();
     update({ program, programScore: undefined, programFinish: undefined });
@@ -299,27 +258,11 @@ function handleProgramChange(program: ProgramView | null): void {
   }
 
   const distanceProgram = isDistanceProgram(program.program);
-  const timeProgram =
-    program.program.metric === 'time' ? program.program : undefined;
 
   if (status === 'arming') {
     stopCelebration();
-    if (distanceProgram) {
-      programScorer = undefined;
-      nextScoreSecond = 0;
-    } else if (timeProgram && (lastProgramStatus !== 'arming' || !programScorer)) {
-      programScorer = new ProgramScorer(timeProgram);
-      nextScoreSecond = 0;
-    }
     update({ program, programScore: undefined, programFinish: undefined });
   } else if (status === 'running') {
-    if (!distanceProgram && timeProgram) {
-      if (!programScorer) {
-        programScorer = new ProgramScorer(timeProgram);
-        nextScoreSecond = 0;
-      }
-      sampleProgramSeconds(Math.min(program.total, Math.floor(program.elapsed)));
-    }
     update({ program });
   } else if (status === 'finished') {
     if (distanceProgram) {
@@ -327,31 +270,26 @@ function handleProgramChange(program: ProgramView | null): void {
         // Freeze the finish fields; the rider may keep rolling behind the overlay.
         const finish = {
           distance: program.total,
-          energy: view.bike?.totalEnergy,
+          energy: view().bike?.totalEnergy,
           seconds: program.elapsed,
         };
         update({ program, programScore: undefined, programFinish: finish });
         stopCelebration();
-        celebrationStop = startConfetti(els.finishConfetti, 80);
+        celebrationStop = startConfetti(
+          els.finishConfetti,
+          WORKOUT_CONFIG.distanceFinishConfettiIntensity,
+        );
       }
-    } else if (timeProgram) {
-      if (!programScorer) {
-        programScorer = new ProgramScorer(timeProgram);
-        nextScoreSecond = 0;
-      }
-      sampleProgramSeconds(program.total);
-
-      if (lastProgramStatus !== 'finished') {
-        const score = programScorer.result();
-        const finish = {
-          distance: view.bike?.totalDistance,
-          energy: view.bike?.totalEnergy,
-          seconds: program.elapsed,
-        };
-        update({ program, programScore: score, programFinish: finish });
-        stopCelebration();
-        celebrationStop = startConfetti(els.finishConfetti, score.score);
-      }
+    } else if (lastProgramStatus !== 'finished' && program.score) {
+      const score = program.score;
+      const finish = {
+        distance: view().bike?.totalDistance,
+        energy: view().bike?.totalEnergy,
+        seconds: program.elapsed,
+      };
+      update({ program, programScore: score, programFinish: finish });
+      stopCelebration();
+      celebrationStop = startConfetti(els.finishConfetti, score.score);
     }
   } else {
     update({ program });
@@ -364,7 +302,7 @@ function handleProgramChange(program: ProgramView | null): void {
 async function acquireWakeLock(): Promise<void> {
   if (!('wakeLock' in navigator)) return;
   try {
-    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock = await navigator.wakeLock.request(APP_CONFIG.wakeLockType);
   } catch {
     wakeLock = undefined;
   }
@@ -378,64 +316,81 @@ async function releaseWakeLock(): Promise<void> {
 async function connect(): Promise<void> {
   update({ connection: 'connecting', error: undefined, averages: undefined });
   clearSessionStats();
-  resetTelemetryAverage();
+  sessionTracker.resetAverages();
   programPlayer.setActive(false);
 
-  try {
-    connection = await connectBike(
-      {
-        onData: (data) => {
-          bikeState = mergeBikeState(bikeState, data);
-          sampleTelemetryAverage();
-          syncBike();
-        },
-        onTrainingStatus: (status) => {
-          update({ activity: status.code === 0x01 ? 'idle' : 'riding' });
-          programPlayer.setActive(isActivityActive());
-        },
-        onBattery: (level) => update({ battery: level }),
-        onDisconnect: () => {
-          if (!connection) return;
-          connection = undefined;
-          programPlayer.setActive(false);
-          resetTelemetryAverage();
-          resetRideScene();
-          void releaseWakeLock();
-          update({ connection: 'disconnected', activity: 'unknown' });
-        },
-      },
-      hasSavedDevice() ? (localStorage.getItem(DEVICE_KEY) ?? undefined) : undefined,
-    );
+  const choice = createTelemetrySource({
+    mock: false,
+    savedDeviceId: appStorage.loadDeviceId(),
+    clock: browserClock,
+  });
 
-    localStorage.setItem(DEVICE_KEY, connection.deviceId);
-    update({ connection: 'connected' });
+  try {
+    const info = await telemetry.connect(choice.source);
+    if (info.deviceId) {
+      appStorage.saveDeviceId(info.deviceId);
+      update({ savedDevice: true });
+    }
+    update({ connection: 'connected', simulated: false });
     programPlayer.setActive(isActivityActive());
     await acquireWakeLock();
   } catch (error) {
-    connection = undefined;
     programPlayer.setActive(false);
-    update({ connection: 'disconnected', error: errorMessage(error) });
+    update({
+      connection: 'disconnected',
+      simulated: false,
+      error: errorMessage(error),
+    });
   }
 }
 
 function disconnect(): void {
-  const current = connection;
-  connection = undefined;
-  current?.close();
+  telemetry.disconnect();
   programPlayer.setActive(false);
-  resetTelemetryAverage();
+  sessionTracker.resetAverages();
+  resetRideScene();
+  void releaseWakeLock();
+  update({ connection: 'disconnected', activity: 'unknown', simulated: false });
+}
+
+function handleTelemetryDisconnected(): void {
+  programPlayer.setActive(false);
+  sessionTracker.resetAverages();
   resetRideScene();
   void releaseWakeLock();
   update({ connection: 'disconnected', activity: 'unknown' });
 }
 
+async function startSimulation(): Promise<void> {
+  const choice = createTelemetrySource({
+    mock: true,
+    clock: browserClock,
+  });
+  try {
+    await telemetry.connect(choice.source);
+    if (choice.simulation) {
+      simulationPanel = new SimulationPanel(choice.simulation, () =>
+        profile.getAge(),
+      );
+    }
+    update({ simulated: true, connection: 'connected', activity: 'riding' });
+    programPlayer.setActive(isActivityActive());
+  } catch (error) {
+    update({
+      simulated: false,
+      connection: 'disconnected',
+      error: errorMessage(error),
+    });
+  }
+}
+
 function stopSimulation(): void {
-  if (!simulating) return;
-  simulating = false;
-  mock?.stop();
-  bikeState = undefined;
+  if (!view().simulated) return;
+  simulationPanel?.dispose();
+  simulationPanel = undefined;
+  telemetry.disconnect();
   clearSessionStats();
-  resetTelemetryAverage();
+  sessionTracker.resetAverages();
   programPlayer.setActive(false);
   resetRideScene();
   update({
@@ -449,12 +404,12 @@ function stopSimulation(): void {
 
 els.connectButton.addEventListener('click', () => {
   setMenuOpen(false);
-  if (simulating) {
+  if (view().simulated) {
     stopSimulation();
     void connect();
     return;
   }
-  if (view.connection === 'connected') disconnect();
+  if (view().connection === 'connected') disconnect();
   else void connect();
 });
 
@@ -486,7 +441,7 @@ if (/Android/i.test(navigator.userAgent)) {
   target.search = '';
   target.hash = '';
   const scheme = target.protocol.replace(':', '');
-  els.openInChrome.href = `intent://${target.host}${target.pathname}#Intent;scheme=${scheme};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(target.href)};end`;
+  els.openInChrome.href = `intent://${target.host}${target.pathname}#Intent;scheme=${scheme};package=${APP_CONFIG.androidChromePackage};S.browser_fallback_url=${encodeURIComponent(target.href)};end`;
   els.openInChrome.hidden = false;
 }
 
@@ -547,7 +502,7 @@ for (const tab of els.viewTabs) {
 }
 
 function toggleProgramPause(): void {
-  const status = view.program?.status;
+  const status = view().program?.status;
   if (status === 'running') programPlayer.pause();
   else if (status === 'auto-paused' || status === 'manual-paused') programPlayer.resume();
 }
@@ -586,7 +541,7 @@ function closeProgramModal(refocus = true): void {
 let stopTrigger: HTMLElement | undefined;
 
 function openStopConfirm(trigger: HTMLElement): void {
-  const status = view.program?.status;
+  const status = view().program?.status;
   if (!status || status === 'idle') {
     programPlayer.stop();
     return;
@@ -685,8 +640,8 @@ els.stopConfirm.addEventListener('click', (event) => {
 });
 
 els.themeToggle.addEventListener('click', () => {
-  toggleTheme();
-  updateThemeButtonLabel(els.themeToggle);
+  theme.toggle();
+  updateThemeButtonLabel(els.themeToggle, theme);
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -694,25 +649,13 @@ document.addEventListener('visibilitychange', () => {
     rideScene?.stop();
     return;
   }
-  if (view.mode === 'ride') rideScene?.start();
-  if (view.connection === 'connected' && !wakeLock) void acquireWakeLock();
+  if (view().mode === 'ride') rideScene?.start();
+  if (view().connection === 'connected' && !wakeLock) void acquireWakeLock();
 });
 
 refresh();
 
-if (mockEnabled) {
-  mock = createMockController((sample) => {
-    if (!simulating) return;
-    bikeState = mergeBikeState(bikeState, sample.data);
-    // FTMS packets omit fields they don't carry; the mock's heart-rate toggle
-    // must clear the last value rather than leave a stale reading.
-    if (sample.data.heartRate === undefined) delete bikeState.heartRate;
-    sampleTelemetryAverage();
-    syncBike(sample.activity);
-  });
-  simulating = true;
-  update({ simulated: true, connection: 'connected', activity: 'riding' });
-}
+if (mockEnabled) void startSimulation();
 
 async function setupRideScene(): Promise<void> {
   if (!(rideCanvas instanceof HTMLCanvasElement)) return;
@@ -727,7 +670,7 @@ async function setupRideScene(): Promise<void> {
   console.info('Ride scene: Three.js');
 
   feedRideScene();
-  if (view.mode === 'ride') rideScene.start();
+  if (view().mode === 'ride') rideScene.start();
 }
 
 void setupRideScene();
@@ -735,7 +678,7 @@ void setupRideScene();
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker
-      .register(`${import.meta.env.BASE_URL}sw.js`)
+      .register(`${import.meta.env.BASE_URL}${APP_CONFIG.serviceWorkerPath}`)
       .catch((error) => console.warn('Service worker registration failed', error));
   });
 }

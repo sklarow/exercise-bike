@@ -4,8 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f9f9f7" />
+    <script>
+      (() => {
+        try {
+          const stored = localStorage.getItem('yesoul-theme');
+          const dark =
+            stored === 'dark' ||
+            (stored !== 'light' &&
+              matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch {
+          // Storage can be unavailable in private/embedded contexts.
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="./src/styles/tokens.css" />
     <title>Yesoul S3</title>
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -15,10 +29,6 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Yesoul S3" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <style>
-      html { background: #f9f9f7; }
-      @media (prefers-color-scheme: dark) { html { background: #0d0d0d; } }
-    </style>
   </head>
   <body class="riding">
     <canvas id="ride-canvas" class="ride-canvas" aria-hidden="true"></canvas>

@@ -1,13 +1,12 @@
 import type { Peripheral } from '@stoprocent/noble';
 
-import {
-  decodeIndoorBikeData,
-  formatBikeState,
-  FTMS_SERVICE_UUID,
-  INDOOR_BIKE_DATA_UUID,
-  mergeBikeState,
-  type BikeState,
-} from './ftms';
+import { CLI_CONFIG } from './config/cli.config';
+import { DEVICE_CONFIG } from './config/device.config';
+import { FTMS_PROTOCOL } from './config/protocol.config';
+import { decodeIndoorBikeData } from './domain/telemetry/decoder';
+import { mergeBikeState } from './domain/telemetry/merge';
+import type { BikeState } from './domain/telemetry/types';
+import { formatBikeState } from './format/bike-state';
 import { dumpGatt } from './gatt';
 import {
   connect,
@@ -30,11 +29,12 @@ interface Options {
   raw: boolean;
 }
 
-const DEFAULT_SCAN_MS = 10_000;
-const FTMS_FALLBACK_SCAN_MS = 5_000;
-
 function parseOptions(args: string[]): Options {
-  const options: Options = { timeoutMs: DEFAULT_SCAN_MS, json: false, raw: false };
+  const options: Options = {
+    timeoutMs: CLI_CONFIG.defaultScanMs,
+    json: false,
+    raw: false,
+  };
 
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
@@ -84,7 +84,7 @@ Commands:
 
 Options:
   --name <substring>   Pick a device whose advertised name contains this
-  --timeout <seconds>  Scan duration (default 10)
+  --timeout <seconds>  Scan duration (default ${CLI_CONFIG.defaultScanMs / 1000})
   --json               Emit one JSON object per notification
   --raw                Append raw packet hex to each line (live only)
 
@@ -107,7 +107,9 @@ async function findBike(options: Options): Promise<Peripheral> {
   // scored from the first scan. Let CoreBluetooth filter on the service instead.
   if (!options.name) {
     console.log('No name match. Retrying with an FTMS (0x1826) service filter...');
-    const ftmsDevices = await scan(FTMS_FALLBACK_SCAN_MS, [FTMS_SERVICE_UUID]);
+    const ftmsDevices = await scan(CLI_CONFIG.ftmsFallbackScanMs, [
+      FTMS_PROTOCOL.serviceUuid16,
+    ]);
     if (ftmsDevices.length === 1) {
       console.log(`Found ${describePeripheral(ftmsDevices[0])} (only device advertising FTMS)`);
       return ftmsDevices[0];
@@ -133,7 +135,7 @@ function printCandidate({ peripheral, score, reasons }: Candidate): void {
   const name = (advertisement.localName || '(no name)').padEnd(26);
   const services = (advertisement.serviceUuids ?? []).map(normalizeUuid).join(', ') || '-';
   const company = manufacturerId(advertisement.manufacturerData);
-  const flag = score >= 80 ? '*' : ' ';
+  const flag = score >= DEVICE_CONFIG.ranking.starScore ? '*' : ' ';
   console.log(`${flag} ${name} rssi ${String(peripheral.rssi).padStart(4)}  services: ${services}`);
   console.log(
     `    id: ${peripheral.id}${company !== undefined ? `  company: 0x${company.toString(16).padStart(4, '0')}` : ''}`,
@@ -196,13 +198,17 @@ async function runLive(options: Options): Promise<void> {
 async function stream(peripheral: Peripheral, options: Options): Promise<void> {
   const { services } = await peripheral.discoverAllServicesAndCharacteristicsAsync();
 
-  const ftms = services.find((service) => normalizeUuid(service.uuid) === FTMS_SERVICE_UUID);
+  const ftms = services.find(
+    (service) => normalizeUuid(service.uuid) === FTMS_PROTOCOL.serviceUuid16,
+  );
   if (!ftms) {
     throw new Error('FTMS service (0x1826) not found. Run `npm run dump` to inspect what this bike exposes.');
   }
 
   const indoorBikeData = ftms.characteristics.find(
-    (characteristic) => normalizeUuid(characteristic.uuid) === INDOOR_BIKE_DATA_UUID,
+    (characteristic) =>
+      normalizeUuid(characteristic.uuid) ===
+      FTMS_PROTOCOL.indoorBikeDataUuid16,
   );
   if (!indoorBikeData) {
     throw new Error('Indoor Bike Data (0x2AD2) not found. Run `npm run dump` to inspect the FTMS service.');

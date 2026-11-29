@@ -1,0 +1,21 @@
+/** Browser-only application keys and query parameters. */
+export const STORAGE_KEYS = {
+  deviceId: 'yesoul-device-id',
+  age: 'yesoul-age',
+  theme: 'yesoul-theme',
+} as const;
+
+export const QUERY_PARAMS = {
+  mock: 'mock',
+  demo: 'demo',
+  programSpeed: 'programSpeed',
+} as const;
+
+export const APP_CONFIG = {
+  /** Query value used to enable a feature flag. */
+  enabledQueryValue: '1',
+  defaultProgramSpeed: 1,
+  wakeLockType: 'screen',
+  androidChromePackage: 'com.android.chrome',
+  serviceWorkerPath: 'sw.js',
+} as const;

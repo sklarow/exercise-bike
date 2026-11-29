@@ -1,25 +1,21 @@
 import noble from '@stoprocent/noble';
 import type { Noble, Peripheral } from '@stoprocent/noble';
 
+import { CLI_CONFIG } from './config/cli.config';
+import { DEVICE_CONFIG } from './config/device.config';
+import { FTMS_PROTOCOL } from './config/protocol.config';
 import { normalizeUuid } from './uuids';
 import { delay, withTimeout } from './util';
 
 export type { Noble, Peripheral };
 
-/**
- * The S3 advertises as YESOUL<serial> on at least one unit, and as
- * YS_G1_xxxxxx on others (it is internally the "G1" line).
- */
-const YESOUL_NAME_PATTERN = /^(ys[_-]?g1|yesoul)/i;
-const YESOUL_NAME_LOOSE = /yesoul/i;
-/** Company id used by Yesoul's legacy BMC protocol, seen in advertising data. */
-const YESOUL_COMPANY_ID = 637;
-
 export function getNoble(): Noble {
   return noble;
 }
 
-export async function ensurePoweredOn(timeoutMs = 15_000): Promise<Noble> {
+export async function ensurePoweredOn(
+  timeoutMs = CLI_CONFIG.adapterPowerOnTimeoutMs,
+): Promise<Noble> {
   if (noble.state !== 'poweredOn') {
     try {
       await noble.waitForPoweredOnAsync(timeoutMs);
@@ -65,28 +61,29 @@ export function scorePeripheral(peripheral: Peripheral): Candidate {
   const reasons: string[] = [];
   let score = 0;
 
-  if (YESOUL_NAME_PATTERN.test(name)) {
-    score += 100;
+  const ranking = DEVICE_CONFIG.ranking;
+  if (DEVICE_CONFIG.strictNamePattern.test(name)) {
+    score += ranking.strictName;
     reasons.push('name matches YESOUL/YS_G1');
-  } else if (YESOUL_NAME_LOOSE.test(name)) {
-    score += 90;
+  } else if (DEVICE_CONFIG.looseNamePattern.test(name)) {
+    score += ranking.looseName;
     reasons.push('name contains "yesoul"');
   }
 
-  if (manufacturerId(advertisement.manufacturerData) === YESOUL_COMPANY_ID) {
-    score += 80;
+  if (manufacturerId(advertisement.manufacturerData) === DEVICE_CONFIG.companyId) {
+    score += ranking.company;
     reasons.push('Yesoul company id 0x027d');
   }
-  if (serviceUuids.includes('1826')) {
-    score += 40;
+  if (serviceUuids.includes(FTMS_PROTOCOL.serviceUuid16)) {
+    score += ranking.ftms;
     reasons.push('advertises FTMS (0x1826)');
   }
-  if (serviceUuids.includes('1818')) {
-    score += 10;
+  if (serviceUuids.includes(FTMS_PROTOCOL.cyclingPowerServiceUuid16)) {
+    score += ranking.cyclingPower;
     reasons.push('advertises Cycling Power (0x1818)');
   }
-  if (serviceUuids.includes('1816')) {
-    score += 10;
+  if (serviceUuids.includes(FTMS_PROTOCOL.cscServiceUuid16)) {
+    score += ranking.csc;
     reasons.push('advertises CSC (0x1816)');
   }
 
@@ -130,7 +127,9 @@ export function pickBike(peripherals: Peripheral[], nameFilter?: string): Periph
 
   const ranked = peripherals.map(scorePeripheral).sort((a, b) => b.score - a.score);
   const best = ranked[0];
-  return best && best.score > 0 ? best.peripheral : undefined;
+  return best && best.score >= DEVICE_CONFIG.ranking.minScore
+    ? best.peripheral
+    : undefined;
 }
 
 export function describePeripheral(peripheral: Peripheral): string {
@@ -138,12 +137,19 @@ export function describePeripheral(peripheral: Peripheral): string {
   return `${name} [${peripheral.id}]`;
 }
 
-export async function connect(peripheral: Peripheral, timeoutMs = 20_000): Promise<void> {
+export async function connect(
+  peripheral: Peripheral,
+  timeoutMs = CLI_CONFIG.connectTimeoutMs,
+): Promise<void> {
   if (peripheral.state === 'connected') return;
   await withTimeout(peripheral.connectAsync(), timeoutMs, `Connecting to ${describePeripheral(peripheral)}`);
 }
 
 export async function disconnect(peripheral: Peripheral): Promise<void> {
   if (peripheral.state !== 'connected') return;
-  await withTimeout(peripheral.disconnectAsync(), 5_000, 'Disconnecting').catch(() => undefined);
+  await withTimeout(
+    peripheral.disconnectAsync(),
+    CLI_CONFIG.disconnectTimeoutMs,
+    'Disconnecting',
+  ).catch(() => undefined);
 }

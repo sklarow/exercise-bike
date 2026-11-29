@@ -1,0 +1,164 @@
+/* Shared responsive rules, grouped by the canonical breakpoint set:
+   900 / 620 / 820 / 560 / 720 px. Keep breakpoint values only in this file. */
+
+@media (max-width: 900px) {
+  .ride-primary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-12) var(--space-24);
+    padding: var(--space-8) 0 var(--space-14);
+  }
+
+  .ride-metric-value {
+    font-size: var(--font-size-fluid-ride-tablet);
+  }
+
+  .ride-secondary {
+    gap: var(--space-6) var(--space-14);
+  }
+
+  .ride-secondary-value {
+    font-size: var(--font-size-18);
+  }
+}
+
+
+@media (max-width: 620px) {
+  .ride-phase-top {
+    top: calc(var(--layout-safe-top) + var(--layout-header-offset));
+  }
+
+  .ride-phase-name {
+    font-size: var(--font-size-20);
+  }
+
+  .ride-phase-countdown {
+    font-size: var(--font-size-54);
+  }
+
+  .ride-hud-inner {
+    padding: var(--space-8) var(--space-16) max(var(--space-12), env(safe-area-inset-bottom));
+  }
+
+  .ride-control-button {
+    width: var(--ride-control-size-phone);
+    height: var(--ride-control-size-phone);
+  }
+
+  .ride-control-button svg {
+    width: var(--ride-control-icon-size-phone);
+    height: var(--ride-control-icon-size-phone);
+  }
+
+  .ride-primary {
+    gap: var(--space-10) var(--space-16);
+  }
+
+  .ride-metric-value {
+    font-size: var(--font-size-fluid-ride-phone);
+  }
+
+  .ride-feedback,
+  .ride-zone {
+    font-size: var(--font-size-11-5);
+  }
+
+  .ride-avg {
+    gap: var(--space-3);
+    font-size: var(--font-size-11);
+  }
+
+  .ride-avg-label,
+  .ride-avg-unit {
+    font-size: var(--font-size-9);
+  }
+
+  .ride-avg-secondary {
+    font-size: var(--font-size-10);
+  }
+
+  .ride-secondary {
+    gap: var(--space-4) var(--space-10);
+  }
+
+  .ride-secondary-label {
+    font-size: var(--font-size-11);
+  }
+
+  .ride-secondary-value {
+    font-size: var(--font-size-16);
+  }
+
+  .ride-secondary-unit {
+    font-size: var(--font-size-10);
+  }
+}
+
+
+@media (min-width: 820px) {
+  .main-grid {
+    grid-template-columns: 1.05fr 1fr;
+    align-items: stretch;
+  }
+
+  .hero {
+    min-height: 100%;
+  }
+}
+
+
+@media (max-width: 560px) {
+  .program-overlay {
+    padding: var(--space-12);
+  }
+
+  .program-overlay-card {
+    max-height: calc(100dvh - var(--space-24));
+    padding: var(--space-22);
+    border-radius: var(--radius-26);
+  }
+
+  .finish-score-dial {
+    width: var(--layout-score-dial-phone);
+  }
+
+  .finish-breakdown {
+    grid-template-columns: 1fr;
+  }
+
+  .program-finish-stats {
+    margin: var(--space-18) 0 var(--space-22);
+    font-size: var(--font-size-fluid-finish-stats-phone);
+  }
+
+  .program-finish-card .program-button {
+    width: 100%;
+  }
+}
+
+
+@media (max-width: 720px) {
+  .program-plan-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .plan-time {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .plan-phase {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .plan-rpm {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .plan-effort {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+
