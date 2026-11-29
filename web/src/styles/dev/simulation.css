@@ -1,0 +1,140 @@
+/* Simulation panel (dev tool, ?mock=1) ---------------------------------- */
+
+.mock-fab {
+  position: fixed;
+  top: calc(var(--layout-safe-top) + var(--layout-sim-offset));
+  right: var(--space-12);
+  /* Above the program overlays so the sim can be adjusted while armed. */
+  z-index: var(--z-sim);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: var(--control-size-xs);
+  padding: 0 var(--space-14);
+  border-radius: var(--radius-pill);
+  border: var(--border-width) solid var(--dev-border-soft);
+  background: var(--dev-surface);
+  color: var(--dev-text-secondary);
+  font: inherit;
+  font-size: var(--font-size-14);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  backdrop-filter: blur(var(--blur-menu)px);
+  touch-action: manipulation;
+}
+
+.mock-fab:focus-visible,
+.mock-close:focus-visible {
+  outline: var(--focus-ring-width) solid var(--dev-accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.mock-panel {
+  position: fixed;
+  top: calc(var(--layout-safe-top) + var(--layout-sim-panel-offset));
+  right: var(--space-12);
+  z-index: var(--z-sim);
+  width: min(var(--layout-sim-width), calc(100vw - var(--space-24)));
+  max-height: calc(100dvh - var(--layout-safe-top) - var(--layout-sim-reserved));
+  overflow-y: auto;
+  padding: var(--space-16);
+  border-radius: var(--radius-16);
+  border: var(--border-width) solid var(--dev-border);
+  background: var(--dev-panel);
+  color: var(--dev-text);
+  backdrop-filter: blur(var(--blur-sim)px);
+  box-shadow: var(--shadow-dev);
+}
+
+.mock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  margin-bottom: var(--space-8);
+}
+
+.mock-title {
+  margin: 0;
+  font-size: var(--font-size-16);
+  font-weight: var(--font-weight-strong);
+}
+
+.mock-close {
+  width: var(--sim-close-size);
+  height: var(--sim-close-size);
+  border-radius: var(--radius-8);
+  border: var(--border-width) solid var(--dev-control-border);
+  background: transparent;
+  color: var(--dev-text);
+  font: inherit;
+  font-size: var(--font-size-20);
+  line-height: var(--leading-none);
+  cursor: pointer;
+}
+
+.mock-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  padding: var(--space-8) 0;
+  font-size: var(--font-size-14);
+  font-weight: var(--font-weight-book);
+}
+
+.mock-check input {
+  width: var(--sim-check-size);
+  height: var(--sim-check-size);
+  accent-color: var(--dev-accent);
+}
+
+.mock-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-8) 0;
+}
+
+.mock-label {
+  font-size: var(--font-size-13);
+  color: var(--dev-text-soft);
+}
+
+.mock-label b {
+  color: var(--white);
+  font-weight: var(--font-weight-strong);
+}
+
+.mock-field input[type='range'] {
+  width: 100%;
+  accent-color: var(--dev-accent);
+}
+
+.mock-field input:disabled {
+  opacity: 0.5;
+}
+
+.mock-zone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin: var(--space-2) 0 var(--space-8);
+  font-size: var(--font-size-13);
+  color: var(--dev-text-medium);
+}
+
+.mock-zone-dot {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  border-radius: var(--radius-circle);
+  background: var(--dev-muted);
+  flex: none;
+}
+
+.mock-note {
+  margin: var(--space-10) 0 0;
+  font-size: var(--font-size-12);
+  line-height: var(--leading-body-snug);
+  color: var(--dev-text-muted);
+}
+

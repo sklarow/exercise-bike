@@ -8,9 +8,10 @@
     "scan": "tsx src/index.ts scan",
     "dump": "tsx src/index.ts dump",
     "live": "tsx src/index.ts live",
-    "test": "node --import tsx --test src/ftms.test.ts src/hr-zones.test.ts src/program.test.ts src/program-score.test.ts src/rolling-average.test.ts src/session-averages.test.ts src/grade.test.ts",
+    "test": "node --import tsx --test 'src/**/*.test.ts' 'web/src/**/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "typecheck:web": "tsc -p web/tsconfig.json --noEmit",
+    "check": "npm test && npm run typecheck && npm run typecheck:web && npm run web:build",
     "web:dev": "vite",
     "web:build": "vite build",
     "web:preview": "vite preview"

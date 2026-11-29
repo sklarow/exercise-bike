@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+import { clamp01, smoothstep } from '../../src/format/numeric';
+import { GROUND_RENDER_CONFIG } from './config/render.config';
+import type { RenderThemeTokens } from './theme/config';
 import {
   addRouteZAttribute,
   bindElevationUniforms,
@@ -38,23 +41,19 @@ interface GroundVertex {
   offset: number;
 }
 
-const ALONG_STEP = 20;
-// Lateral offsets from the centreline; the first sits under the road for a
-// clean shoulder, then the bands widen towards the fog.
-const LATERAL_OFFSETS = [-0.6, 1.2, 3.6, 7, 12, 19, 29, 43, 62, 88, 124, 172, 236];
-const GRID_SPACING = 10;
-const MAJOR_GRID = 5;
-const OBJECT_COUNT = 360;
-const TAU = Math.PI * 2;
-
-function clamp01(value: number): number {
-  return Math.min(1, Math.max(0, value));
-}
-
-function smoothstep(edge0: number, edge1: number, value: number): number {
-  const t = clamp01((value - edge0) / (edge1 - edge0));
-  return t * t * (3 - 2 * t);
-}
+const {
+  alongStep: ALONG_STEP,
+  // Lateral offsets from the centreline; the first sits under the road for a
+  // clean shoulder, then the bands widen towards the fog.
+  lateralOffsets: LATERAL_OFFSETS,
+  gridSpacing: GRID_SPACING,
+  majorGrid: MAJOR_GRID,
+  objectCount: OBJECT_COUNT,
+  colorSeed: COLOR_SEED,
+  objectSeed: OBJECT_SEED,
+  grid: GRID,
+  objects: OBJECTS,
+} = GROUND_RENDER_CONFIG;
 
 function hash2(x: number, y: number): number {
   const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
@@ -136,7 +135,11 @@ function terrainHeight(
   return terrainOffset(z, distance, side, path.halfWidth, path.trackLength);
 }
 
-function makeTerrain(path: GroundPath, warp: ElevationWarp): THREE.Mesh {
+function makeTerrain(
+  path: GroundPath,
+  warp: ElevationWarp,
+  render: RenderThemeTokens,
+): THREE.Mesh {
   const rowCount = Math.ceil(path.endZ / ALONG_STEP) + 1;
   const rowsBySide: GroundVertex[][][] = [];
 
@@ -174,7 +177,7 @@ function makeTerrain(path: GroundPath, warp: ElevationWarp): THREE.Mesh {
   const colors: number[] = [];
   const gridUvs: number[] = [];
   const routeZs: number[] = [];
-  const random = mulberry32(0x51ee7a11);
+  const random = mulberry32(COLOR_SEED);
   const color = new THREE.Color();
 
   const pushTriangle = (
@@ -241,7 +244,7 @@ function makeTerrain(path: GroundPath, warp: ElevationWarp): THREE.Mesh {
   geometry.computeBoundingSphere();
 
   const material = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
+    color: render.base,
     vertexColors: true,
     side: THREE.DoubleSide,
     fog: true,
@@ -249,8 +252,8 @@ function makeTerrain(path: GroundPath, warp: ElevationWarp): THREE.Mesh {
   });
 
   material.onBeforeCompile = (shader) => {
-    const fineColor = new THREE.Color(0x267f95);
-    const majorColor = new THREE.Color(0x7c53c9);
+    const fineColor = new THREE.Color(render.groundFine);
+    const majorColor = new THREE.Color(render.groundMajor);
     shader.uniforms.groundFineColor = { value: fineColor };
     shader.uniforms.groundMajorColor = { value: majorColor };
     bindElevationUniforms(shader, warp);
@@ -274,26 +277,30 @@ varying vec2 vGroundGridUv;
 varying float vGroundDistance;
 ${shader.fragmentShader}`.replace(
       '#include <tonemapping_fragment>',
-      `float groundGridFade = 1.0 - smoothstep(45.0, 175.0, vGroundDistance);
+      `float groundGridFade = 1.0 - smoothstep(${GRID.fadeNear.toFixed(1)}, ${GRID.fadeFar.toFixed(1)}, vGroundDistance);
 vec2 fineCell = abs(fract(vGroundGridUv - 0.5) - 0.5) / fwidth(vGroundGridUv);
-float fineLine = 1.0 - smoothstep(0.0, 1.3, min(fineCell.x, fineCell.y));
+float fineLine = 1.0 - smoothstep(0.0, ${GRID.fineLineWidth.toFixed(1)}, min(fineCell.x, fineCell.y));
 vec2 majorUv = vGroundGridUv / ${MAJOR_GRID.toFixed(1)};
 vec2 majorCell = abs(fract(majorUv - 0.5) - 0.5) / fwidth(majorUv);
-float majorLine = 1.0 - smoothstep(0.0, 1.9, min(majorCell.x, majorCell.y));
-gl_FragColor.rgb += (groundFineColor * fineLine * 0.28 + groundMajorColor * majorLine * 0.4) * groundGridFade;
+float majorLine = 1.0 - smoothstep(0.0, ${GRID.majorLineWidth.toFixed(1)}, min(majorCell.x, majorCell.y));
+gl_FragColor.rgb += (groundFineColor * fineLine * ${GRID.fineOpacity.toFixed(2)} + groundMajorColor * majorLine * ${GRID.majorOpacity.toFixed(2)}) * groundGridFade;
 #include <tonemapping_fragment>`,
     );
   };
-  material.customProgramCacheKey = () => 'ground-grid-elevation-v1';
+  material.customProgramCacheKey = () => GRID.cacheKey;
 
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   return mesh;
 }
 
-function makeObjects(path: GroundPath, warp: ElevationWarp): THREE.Group {
+function makeObjects(
+  path: GroundPath,
+  warp: ElevationWarp,
+  render: RenderThemeTokens,
+): THREE.Group {
   const group = new THREE.Group();
-  const random = mulberry32(0x7a11ce55);
+  const random = mulberry32(OBJECT_SEED);
   const pyramidMatrices: THREE.Matrix4[] = [];
   const obeliskMatrices: THREE.Matrix4[] = [];
   const pyramidRouteZ: number[] = [];
@@ -305,24 +312,30 @@ function makeObjects(path: GroundPath, warp: ElevationWarp): THREE.Group {
   const euler = new THREE.Euler();
 
   for (let index = 0; index < OBJECT_COUNT; index += 1) {
-    const z = ((index + 0.3 + random() * 0.4) / OBJECT_COUNT) * path.trackLength;
+    const z =
+      ((index + OBJECTS.zStartOffset + random() * OBJECTS.zJitter) /
+        OBJECT_COUNT) *
+      path.trackLength;
     const side = index % 2 === 0 ? -1 : 1;
-    const near = random() < 0.5;
+    const near = random() < OBJECTS.nearChance;
     const distance =
-      path.halfWidth + (near ? 16 + random() * 38 : 55 + random() * 85);
+      path.halfWidth +
+      (near
+        ? OBJECTS.nearDistanceMin + random() * OBJECTS.nearDistanceSpread
+        : OBJECTS.farDistanceMin + random() * OBJECTS.farDistanceSpread);
     const normal = path.lateral(z);
-    const height = 8 + random() * 22;
-    const width = 2 + random() * 3;
+    const height = OBJECTS.heightMin + random() * OBJECTS.heightSpread;
+    const width = OBJECTS.widthMin + random() * OBJECTS.widthSpread;
     const base = terrainHeight(path, z, distance, side);
-    const tilt = (random() - 0.5) * 0.22;
-    const yaw = random() * TAU;
+    const tilt = (random() - 0.5) * OBJECTS.tiltRange;
+    const yaw = random() * OBJECTS.yawRange;
 
     position.set(
       path.pathX(z) + normal.x * distance * side,
-      base + height / 2 - 0.2,
+      base + height / 2 + OBJECTS.baseYOffset,
       z + normal.z * distance * side,
     );
-    euler.set(tilt, yaw, (random() - 0.5) * 0.22);
+    euler.set(tilt, yaw, (random() - 0.5) * OBJECTS.tiltRange);
     quaternion.setFromEuler(euler);
     scale.set(width, height, width);
     matrix.compose(position, quaternion, scale);
@@ -341,19 +354,19 @@ function makeObjects(path: GroundPath, warp: ElevationWarp): THREE.Group {
   addRouteZAttribute(pyramidGeometry, pyramidRouteZ, true);
   addRouteZAttribute(obeliskGeometry, obeliskRouteZ, true);
   const pyramidMaterial = new THREE.MeshBasicMaterial({
-    color: 0x39b4d0,
+    color: render.monolithA,
     wireframe: true,
     transparent: true,
-    opacity: 0.8,
+    opacity: OBJECTS.pyramidOpacity,
     depthWrite: false,
     fog: true,
     toneMapped: false,
   });
   const obeliskMaterial = new THREE.MeshBasicMaterial({
-    color: 0xa06dff,
+    color: render.monolithB,
     wireframe: true,
     transparent: true,
-    opacity: 0.72,
+    opacity: OBJECTS.obeliskOpacity,
     depthWrite: false,
     fog: true,
     toneMapped: false,
@@ -385,8 +398,12 @@ function makeObjects(path: GroundPath, warp: ElevationWarp): THREE.Group {
 export function createGround3D(
   path: GroundPath,
   warp: ElevationWarp,
+  render: RenderThemeTokens,
 ): THREE.Group {
   const group = new THREE.Group();
-  group.add(makeTerrain(path, warp), makeObjects(path, warp));
+  group.add(
+    makeTerrain(path, warp, render),
+    makeObjects(path, warp, render),
+  );
   return group;
 }

@@ -1,0 +1,83 @@
+/* Stop confirmation ----------------------------------------------------- */
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-confirm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-24);
+  background: var(--overlay-scrim);
+  backdrop-filter: blur(var(--blur-dialog)px);
+}
+
+.confirm-dialog {
+  width: min(var(--layout-confirm-width), 100%);
+  padding: var(--space-24);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-28);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-overlay);
+}
+
+.confirm-title {
+  margin: 0;
+  font-size: var(--font-size-24);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--tracking-snug);
+  line-height: var(--leading-heading);
+}
+
+.confirm-body {
+  margin: var(--space-12) 0 var(--space-24);
+  color: var(--ink-secondary);
+  font-size: var(--font-size-15);
+  line-height: var(--leading-relaxed);
+  text-wrap: pretty;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+
+.confirm-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: var(--control-size-sm);
+  padding: 0 var(--space-18);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-22);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--font-size-14);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.confirm-button:hover {
+  background: var(--chip-bg);
+}
+
+.confirm-button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.confirm-button-danger {
+  background: var(--critical);
+  color: var(--white);
+}
+
+.confirm-button-danger:hover {
+  background: var(--critical-hover);
+}

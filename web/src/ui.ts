@@ -1,20 +1,17 @@
-import { formatDuration, type BikeState } from '../../src/ftms';
+import { WORKOUT_CONFIG } from '../../src/config/workout.config';
 import {
   MAX_AGE,
   MIN_AGE,
   heartRateZone,
-  heartRateZoneColor,
   heartRateZoneRange,
   maxHeartRate,
-} from '../../src/hr-zones';
+} from '../../src/domain/metrics/heart-rate';
+import type { SessionAverageValues } from '../../src/domain/metrics/session-averages';
+import type { BikeState } from '../../src/domain/telemetry/types';
 import {
   DISTANCE_FREE_WINDOW_M,
   PROGRAMS,
-  compareRange,
   distanceResistanceBand,
-  formatEffort,
-  formatResistanceTarget,
-  formatRpm,
   isDistancePhase,
   isDistanceProgram,
   phaseLength,
@@ -23,11 +20,20 @@ import {
   type PhaseKind,
   type WorkoutPhase,
   type WorkoutProgram,
-} from '../../src/program';
-import type { ProgramScoreResult } from '../../src/program-score';
-import type { SessionAverageValues } from '../../src/session-averages';
-import { loadAge, saveAge } from './profile';
-import type { ProgramView } from './program-player';
+} from '../../src/domain/workout';
+import type { ProgramScoreResult } from '../../src/domain/workout/scoring';
+import { formatDuration } from '../../src/format/duration';
+import { compareRange } from '../../src/format/range';
+import {
+  formatEffort,
+  formatResistanceTarget,
+  formatRpm,
+} from '../../src/format/workout';
+import { ProfileService } from '../../src/services/profile';
+import { UI_CONFIG } from './config/ui.config';
+import type { WorkoutSessionView as ProgramView } from '../../src/services/workout-session';
+import type { ThemeController } from './theme/controller';
+import { heartRateColor } from './theme/zone-colors';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
 export type ActivityState = 'unknown' | 'idle' | 'riding';
@@ -45,6 +51,8 @@ export interface ViewState {
   mode: ViewMode;
   bike?: BikeState;
   averages?: SessionAverageValues;
+  maxHeartRate: number;
+  savedDevice?: boolean;
   battery?: number;
   error?: string;
   unsupported?: boolean;
@@ -338,13 +346,24 @@ function oneDecimal(value: number | undefined): string {
 
 function formatDistance(meters: number | undefined): { value: string; unit: string } {
   if (meters === undefined) return { value: '—', unit: 'm' };
-  if (meters >= 1000) return { value: (meters / 1000).toFixed(2), unit: 'km' };
+  if (meters >= UI_CONFIG.metersPerKilometer) {
+    return {
+      value: (meters / UI_CONFIG.metersPerKilometer).toFixed(
+        UI_CONFIG.kilometersDecimals,
+      ),
+      unit: 'km',
+    };
+  }
   return { value: String(Math.round(meters)), unit: 'm' };
 }
 
 function compactDistance(meters: number): string {
   const safe = Math.max(0, meters);
-  if (safe >= 1000) return `${Number((safe / 1000).toFixed(2))} km`;
+  if (safe >= UI_CONFIG.metersPerKilometer) {
+    return `${Number(
+      (safe / UI_CONFIG.metersPerKilometer).toFixed(UI_CONFIG.kilometersDecimals),
+    )} km`;
+  }
   return `${Math.round(safe)} m`;
 }
 
@@ -371,8 +390,17 @@ function formatProgramAmount(
   if (!isDistanceProgram(program)) {
     return { value: formatDuration(safe) };
   }
-  if (safe >= 1000) {
-    return { value: String(Number((safe / 1000).toFixed(2))), unit: 'km' };
+  if (safe >= UI_CONFIG.metersPerKilometer) {
+    return {
+      value: String(
+        Number(
+          (safe / UI_CONFIG.metersPerKilometer).toFixed(
+            UI_CONFIG.kilometersDecimals,
+          ),
+        ),
+      ),
+      unit: 'km',
+    };
   }
   return { value: String(safe), unit: 'm' };
 }
@@ -390,8 +418,14 @@ function formatProgramRange(
   if (!isDistanceProgram(program)) {
     return `${formatDuration(start)}–${formatDuration(end)}`;
   }
-  if (end < 1000) return `${Math.round(start)}–${Math.round(end)} m`;
-  return `${(start / 1000).toFixed(2)}–${(end / 1000).toFixed(2)} km`;
+  if (end < UI_CONFIG.metersPerKilometer) {
+    return `${Math.round(start)}–${Math.round(end)} m`;
+  }
+  return `${(start / UI_CONFIG.metersPerKilometer).toFixed(
+    UI_CONFIG.kilometersDecimals,
+  )}–${(end / UI_CONFIG.metersPerKilometer).toFixed(
+    UI_CONFIG.kilometersDecimals,
+  )} km`;
 }
 
 function programResistanceBounds(phase: WorkoutPhase): [number, number] {
@@ -737,11 +771,10 @@ function nextLabel(programView: ProgramView): string {
 }
 
 function scoreGrade(score: number): string {
-  if (score >= 90) return 'Outstanding';
-  if (score >= 80) return 'Strong ride';
-  if (score >= 65) return 'Solid effort';
-  if (score >= 50) return 'Good work';
-  return 'Keep building';
+  return (
+    UI_CONFIG.scoreGrades.find((grade) => score >= grade.min)?.label ??
+    UI_CONFIG.scoreGrades[UI_CONFIG.scoreGrades.length - 1].label
+  );
 }
 
 /** Programs tab live panel; the ride has its own cockpit. */
@@ -900,7 +933,12 @@ function renderRideDashboard(
     isDistancePhase(programView.next)
       ? programView.next
       : null;
-  const cueWindow = distanceProgram ? 50 : 10;
+  const startingCueWindow = distanceProgram
+    ? WORKOUT_CONFIG.phaseStartingCueDistanceM
+    : WORKOUT_CONFIG.phaseStartingCueSeconds;
+  const endingCueWindow = distanceProgram
+    ? WORKOUT_CONFIG.phaseEndingCueDistanceM
+    : WORKOUT_CONFIG.phaseEndingCueSeconds;
 
   const showTopPhase = active && status !== 'finished' && phase !== undefined;
   // The violet cue runs through the initial adjustment and the opening cue
@@ -911,12 +949,12 @@ function renderRideDashboard(
       (status === 'running' &&
         position !== null &&
         position.index > 0 &&
-        position.phaseElapsed < cueWindow));
+        position.phaseElapsed < startingCueWindow));
   const phaseEnding =
     showTopPhase &&
     status === 'running' &&
     position !== null &&
-    position.phaseRemaining <= cueWindow;
+    position.phaseRemaining <= endingCueWindow;
 
   els.ridePhaseTop.hidden = !showTopPhase;
   els.ridePhaseTop.dataset.state = !showTopPhase
@@ -1034,7 +1072,7 @@ function renderRideDashboard(
   );
 
   const heartRate = state.bike?.heartRate;
-  const maxHr = maxHeartRate(loadAge());
+  const maxHr = state.maxHeartRate;
   if (heartRate === undefined || !Number.isFinite(heartRate)) {
     setValue(els.rideHrValue, '—');
     els.rideHrValue.style.color = '';
@@ -1043,7 +1081,7 @@ function renderRideDashboard(
   } else {
     setValue(els.rideHrValue, integer(heartRate));
     const zone = heartRateZone(heartRate, maxHr);
-    const zoneColor = heartRateZoneColor(heartRate, maxHr);
+    const zoneColor = heartRateColor(heartRate, maxHr);
     els.rideHrZone.textContent = zone === 0 ? 'Below zone 1' : `Zone ${zone}`;
     els.rideHrValue.style.color = zoneColor;
     els.rideHrDot.style.background = zoneColor;
@@ -1239,23 +1277,30 @@ export function render(els: Elements, state: ViewState): void {
   renderProgram(els, state);
 }
 
-export function initProfile(els: Elements): void {
-  const age = loadAge();
+export function initProfile(
+  els: Elements,
+  profile: ProfileService,
+  onMaxHeartRateChange: (maxHr: number) => void,
+): void {
+  const age = profile.getAge();
   els.ageInput.value = String(age);
   els.maxHr.textContent = String(maxHeartRate(age));
 
   els.ageInput.addEventListener('input', () => {
     const parsed = Number(els.ageInput.value);
     if (Number.isFinite(parsed) && parsed >= MIN_AGE && parsed <= MAX_AGE) {
-      saveAge(parsed);
-      els.maxHr.textContent = String(maxHeartRate(parsed));
+      const maxHr = maxHeartRate(profile.setAge(parsed));
+      els.maxHr.textContent = String(maxHr);
+      onMaxHeartRateChange(maxHr);
     }
   });
 
   els.ageInput.addEventListener('blur', () => {
-    const normalized = saveAge(Number(els.ageInput.value));
+    const normalized = profile.setAge(Number(els.ageInput.value));
+    const maxHr = maxHeartRate(normalized);
     els.ageInput.value = String(normalized);
-    els.maxHr.textContent = String(maxHeartRate(normalized));
+    els.maxHr.textContent = String(maxHr);
+    onMaxHeartRateChange(maxHr);
   });
 }
 
@@ -1291,14 +1336,10 @@ export function setConnectButton(els: Elements, state: ViewState): void {
   } else if (state.connection === 'connected') {
     els.connectLabel.textContent = 'Disconnect';
   } else {
-    els.connectLabel.textContent = hasSavedDevice() ? 'Reconnect' : 'Connect';
+    els.connectLabel.textContent = state.savedDevice
+      ? 'Reconnect'
+      : 'Connect';
   }
-}
-
-const DEVICE_KEY = 'yesoul-device-id';
-
-export function hasSavedDevice(): boolean {
-  return localStorage.getItem(DEVICE_KEY) !== null;
 }
 
 export function renderHint(els: Elements, state: ViewState): void {
@@ -1318,7 +1359,7 @@ export function renderHint(els: Elements, state: ViewState): void {
       ? ''
       : 'Connected. Start pedaling — the bike may only report data once it moves.';
   } else {
-    text = hasSavedDevice()
+    text = state.savedDevice
       ? 'Tap Reconnect, or Connect to choose the bike again. Pedal once to wake it.'
       : 'Pedal once to wake the bike, then tap Connect. Close the YESOUL app first — the bike allows only one connection.';
   }
@@ -1327,29 +1368,11 @@ export function renderHint(els: Elements, state: ViewState): void {
   els.hint.hidden = text === '';
 }
 
-const THEME_KEY = 'yesoul-theme';
-
-export function initTheme(): void {
-  const stored = localStorage.getItem(THEME_KEY);
-  if (stored === 'light' || stored === 'dark') {
-    document.documentElement.dataset.theme = stored;
-  }
-}
-
-function effectiveTheme(): 'light' | 'dark' {
-  const stamped = document.documentElement.dataset.theme;
-  if (stamped === 'light' || stamped === 'dark') return stamped;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-export function toggleTheme(): void {
-  const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem(THEME_KEY, next);
-}
-
-export function updateThemeButtonLabel(button: HTMLElement): void {
-  const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+export function updateThemeButtonLabel(
+  button: HTMLElement,
+  theme: Pick<ThemeController, 'effective'>,
+): void {
+  const next = theme.effective() === 'dark' ? 'light' : 'dark';
   button.setAttribute('aria-label', `Switch to ${next} theme`);
   button.title = `Switch to ${next} theme`;
 }

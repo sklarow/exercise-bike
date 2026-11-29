@@ -1,0 +1,321 @@
+.metrics-view {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  flex-wrap: wrap;
+}
+
+.header-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  flex-wrap: wrap;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-20);
+  font-weight: var(--font-weight-strong);
+  letter-spacing: var(--tracking-snug);
+}
+
+.chips {
+  display: flex;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-12);
+  border-radius: var(--radius-pill);
+  background: var(--chip-bg);
+  color: var(--ink-secondary);
+  font-size: var(--font-size-14);
+  font-weight: var(--font-weight-book);
+  line-height: var(--leading-compact);
+}
+
+.chip-dot {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+  border-radius: var(--radius-circle);
+  background: var(--ink-muted);
+  flex: none;
+}
+
+.chip[data-state='connected'] .chip-dot {
+  background: var(--good);
+}
+
+.chip[data-state='connecting'] .chip-dot {
+  background: var(--warning);
+}
+
+.chip[data-state='disconnected'] .chip-dot {
+  background: var(--critical);
+}
+
+.chip[data-state='riding'] .chip-dot {
+  background: var(--accent);
+}
+
+.chip[data-state='idle'] .chip-dot {
+  background: var(--ink-muted);
+}
+
+.chip[data-state='simulated'] .chip-dot {
+  background: var(--warning);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  margin-left: auto;
+}
+
+.battery {
+  font-size: var(--font-size-14);
+  font-weight: var(--font-weight-book);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.icon-button,
+.view-toggle,
+.connect {
+  font: inherit;
+  border: var(--border-width) solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius-12);
+  cursor: pointer;
+  min-height: var(--control-size-md);
+  touch-action: manipulation;
+}
+
+.connect {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+}
+
+.view-toggle {
+  min-width: var(--view-toggle-min-width);
+  padding: 0 var(--space-16);
+  font-weight: var(--font-weight-semibold);
+}
+
+.icon-button {
+  width: var(--control-size-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.connect {
+  padding: 0 var(--space-20);
+  min-width: var(--connect-min-width);
+  font-weight: var(--font-weight-semibold);
+  background: var(--ink);
+  color: var(--plane);
+  border-color: transparent;
+}
+
+.connect:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.icon-button:focus-visible,
+.view-toggle:focus-visible,
+.connect:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.card {
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-20);
+  padding: var(--space-fluid-card);
+  box-shadow: var(--shadow);
+}
+
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: inherit;
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-12);
+  min-height: var(--hero-min-height);
+}
+
+.label {
+  margin: 0;
+  font-size: var(--font-size-14);
+  font-weight: var(--font-weight-book);
+  color: var(--ink-secondary);
+  letter-spacing: var(--tracking-wide);
+}
+
+.hero-value {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.18em;
+  font-size: var(--font-size-fluid-hero);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--leading-hero);
+  letter-spacing: var(--tracking-heading);
+}
+
+.tile-value {
+  margin: var(--space-8) 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.22em;
+  font-size: var(--font-size-fluid-hero-secondary);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-none);
+  letter-spacing: var(--tracking-title);
+}
+
+.unit {
+  font-size: var(--font-size-em-symbol);
+  font-weight: var(--font-weight-book);
+  letter-spacing: var(--tracking-normal);
+  color: var(--ink-secondary);
+}
+
+.placeholder {
+  color: var(--ink-muted);
+  font-weight: var(--font-weight-book);
+}
+
+.hero-value .placeholder {
+  font-size: var(--font-size-em-symbol-wide);
+}
+
+.tile-value .placeholder {
+  font-size: var(--font-size-em-placeholder);
+}
+
+.kpi-grid,
+.secondary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: inherit;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+}
+
+.meter {
+  margin-top: var(--space-14);
+  height: var(--meter-height);
+  border-radius: var(--radius-pill);
+  background: var(--accent-track);
+  overflow: hidden;
+}
+
+.meter-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  transition: width var(--duration-meter) var(--ease-linear);
+}
+
+.hint {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: var(--font-size-14);
+  line-height: var(--leading-relaxed);
+  text-wrap: pretty;
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16) var(--space-24);
+  flex-wrap: wrap;
+}
+
+.profile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.profile-note {
+  margin: 0;
+  font-size: var(--font-size-13);
+  color: var(--ink-secondary);
+}
+
+.profile-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-20);
+  flex-wrap: wrap;
+}
+
+.profile-age {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--font-size-14);
+  font-weight: var(--font-weight-book);
+  color: var(--ink-secondary);
+}
+
+.profile-age input {
+  width: var(--age-input-width);
+  min-height: var(--control-size-xs);
+  padding: 0 var(--space-10);
+  border-radius: var(--radius-10);
+  border: var(--border-width) solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--font-size-16);
+}
+
+.profile-mhr {
+  font-size: var(--font-size-14);
+  color: var(--ink-secondary);
+}
+
+.profile-mhr b {
+  font-size: var(--font-size-18);
+  font-weight: var(--font-weight-strong);
+  color: var(--ink);
+}
+
+.app[data-connection='disconnected'] .hero-value,
+.app[data-connection='disconnected'] .tile-value {
+  color: var(--ink-secondary);
+}
+

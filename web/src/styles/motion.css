@@ -1,0 +1,27 @@
+/* Reduced-motion policy for ride, program, finish and shared transitions. */
+
+@media (prefers-reduced-motion: reduce) {
+  .ride-feedback[data-state='off'],
+  .ride-control-pause[data-state='paused'] svg,
+  .ride-phase-name,
+  .ride-phase-countdown,
+  .ride-phase-tip {
+    animation: none;
+  }
+
+  body,
+  .meter-fill,
+  .program-progress-fill,
+  .finish-score-value,
+  .finish-bar i {
+    transition: none;
+  }
+
+  .finish-score-dial {
+    animation: none;
+  }
+
+  .program-icon-pause[data-state='paused'] svg {
+    animation: none;
+  }
+}

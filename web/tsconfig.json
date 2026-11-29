@@ -19,10 +19,11 @@
   },
   "include": [
     "src/**/*.ts",
-    "../src/ftms.ts",
-    "../src/grade.ts",
-    "../src/hr-zones.ts",
-    "../src/program.ts",
-    "../src/session-averages.ts"
-  ]
+    "../src/config/**/*.ts",
+    "../src/domain/**/*.ts",
+    "../src/format/**/*.ts",
+    "../src/ports/**/*.ts",
+    "../src/services/**/*.ts"
+  ],
+  "exclude": ["src/**/*.test.ts", "../src/**/*.test.ts"]
 }

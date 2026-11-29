@@ -1,0 +1,310 @@
+/* Menu ------------------------------------------------------------------ */
+
+.menu-toggle {
+  position: fixed;
+  top: var(--layout-safe-top);
+  left: var(--space-12);
+  z-index: var(--z-menu-toggle);
+  width: var(--menu-toggle-size);
+  height: var(--menu-toggle-size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-24);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.menu-toggle::after {
+  content: '';
+  position: absolute;
+  top: var(--space-12);
+  right: var(--space-12);
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  border-radius: var(--radius-circle);
+  background: var(--ink-muted);
+}
+
+.menu-toggle[data-state='connected']::after {
+  background: var(--good);
+}
+
+.menu-toggle[data-state='connecting']::after {
+  background: var(--warning);
+}
+
+.menu-toggle[data-state='disconnected']::after {
+  background: var(--critical);
+}
+
+.menu-toggle[data-state='simulated']::after {
+  background: var(--warning);
+}
+
+body.riding .menu-toggle {
+  background: var(--menu-ride-surface);
+  border-color: var(--menu-ride-border);
+  color: var(--white);
+  box-shadow: none;
+  backdrop-filter: blur(var(--blur-menu)px);
+}
+
+.menu-toggle:focus-visible,
+.app-menu button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-menu);
+  background: var(--menu-ride-backdrop);
+}
+
+.app-menu {
+  position: fixed;
+  top: calc(var(--layout-safe-top) + var(--layout-menu-offset));
+  left: var(--space-12);
+  z-index: var(--z-menu-backdrop);
+  width: min(var(--layout-menu-width), calc(100vw - var(--space-24)));
+  max-height: calc(100dvh - var(--layout-safe-top) - var(--layout-menu-reserved));
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: var(--space-18);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-28);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-menu);
+}
+
+.app-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.app-menu-close {
+  flex: none;
+  width: var(--control-size-md);
+  height: var(--control-size-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--chip-bg);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.app-menu-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.app-menu-status .battery {
+  font-size: var(--font-size-13);
+}
+
+.app-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-12);
+}
+
+.app-menu-view,
+.app-menu-theme {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-12);
+  aspect-ratio: 1;
+  padding: var(--space-16);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-22);
+  background: var(--chip-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--font-size-18);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-title);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.app-menu-view .app-menu-icon,
+.app-menu-theme svg {
+  flex: none;
+  width: var(--icon-size-xl);
+  height: var(--icon-size-xl);
+  color: var(--ink-secondary);
+}
+
+.app-menu-view:hover,
+.app-menu-theme:hover {
+  background: var(--menu-view-hover);
+}
+
+.app-menu-view[aria-current='page'] {
+  border-color: var(--menu-view-active-border);
+  background: var(--menu-view-active-surface);
+}
+
+.app-menu-view[aria-current='page'] .app-menu-icon {
+  color: var(--accent);
+}
+
+.app-menu-install {
+  width: 100%;
+  min-height: var(--control-size-lg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-10);
+  padding: 0 var(--space-20);
+  border: var(--border-width) solid var(--menu-install-border);
+  border-radius: var(--radius-18);
+  background: var(--menu-install-surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--font-size-16);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.app-menu-install:hover {
+  background: var(--menu-install-hover);
+}
+
+.app-menu-install:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.app-menu-install svg {
+  width: var(--icon-size-md);
+  height: var(--icon-size-md);
+}
+
+.app-menu-install-help {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  padding: var(--space-16);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-18);
+  background: var(--plane);
+  color: var(--ink-secondary);
+  font-size: var(--font-size-15);
+  line-height: var(--leading-body);
+}
+
+.app-menu-install-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+}
+
+.app-menu-install-help-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-17);
+  font-weight: var(--font-weight-semibold);
+}
+
+.app-menu-install-help-close {
+  flex: none;
+  width: var(--control-size-sm);
+  height: var(--control-size-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-circle);
+  background: var(--chip-bg);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.app-menu-install-help-close:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.app-menu-install-help ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.app-menu-install-help li {
+  text-wrap: pretty;
+}
+
+.app-menu-install-help b {
+  color: var(--ink);
+}
+
+.app-menu-install-help-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--font-size-13);
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+}
+
+.app-menu-install-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-size-md);
+  border-radius: var(--radius-14);
+  background: var(--accent);
+  color: var(--white);
+  font-size: var(--font-size-15);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.app-menu-install-chrome:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.app-menu-connect {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-size-xl);
+  border-radius: var(--radius-18);
+  font-size: var(--font-size-17);
+}
+
+.app-menu-connect svg {
+  width: var(--icon-size-md);
+  height: var(--icon-size-md);
+}
+

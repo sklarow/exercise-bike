@@ -16,8 +16,9 @@ import {
   elevationLiftAt,
   GRADE_MAX,
   GRADE_MIN,
-} from '../../src/grade';
-import { heartRateIntensity, heartRateZoneColor } from '../../src/hr-zones';
+} from '../../src/domain/elevation/grade';
+import { heartRateIntensity } from '../../src/domain/metrics/heart-rate';
+import { smoothstep } from '../../src/format/numeric';
 import {
   addRouteZAttribute,
   createElevationWarp,
@@ -25,43 +26,62 @@ import {
   installInstancedElevationWarp,
   type ElevationWarp,
 } from './elevation-warp';
+import { RIDE_RENDER_CONFIG } from './config/render.config';
 import { createGround3D } from './ground3d';
 import type { RideSceneHandle } from './ride-scene';
+import { getThemeTokens } from './theme/bridge';
+import type { RenderThemeTokens } from './theme/config';
+import { heartRateColor } from './theme/zone-colors';
 
-const TRACK_LENGTH = 30000; // metres per loop
-const ROAD_HALF_WIDTH = 4;
-const CAMERA_HEIGHT = 1.45;
-const LOOK_AHEAD = 35;
-const GEOMETRY_STEP = 10;
-const EXTENSION = 260;
-/** Poles are decorative: tighter spacing raises the perceived speed without
- *  changing the distance mapping. 19 m ≈ passing cues 30% more often than 25 m. */
-const POLE_INTERVAL = 19;
-const MILESTONE_INTERVAL = 500;
-/** Hide far milestone boards so they do not appear as dark horizon specks. */
-const MILESTONE_FADE_NEAR = 90;
-const MILESTONE_FADE_FAR = 260;
-const SPEED_ACCEL_TAU = 0.3;
-const SPEED_BRAKE_TAU = 0.6;
-const CADENCE_ACCEL_TAU = 0.35;
-const CADENCE_BRAKE_TAU = 0.7;
-const DISTANCE_CATCHUP_TAU = 1.5;
-const GRADE_TAU = 1.2;
-/** Arcade exaggeration of the physical resistance grade. */
-const GRADE_VISUAL_SCALE = 2.5;
-/** The camera follows only part of the slope so hills read as hills. */
-const CAMERA_GRADE_FOLLOW = 0.55;
-/** Rainbow cycles per pedal revolution when no heart-rate strap is present. */
-const RAINBOW_CYCLES_PER_REV = 0.14;
+const {
+  trackLength: TRACK_LENGTH,
+  roadHalfWidth: ROAD_HALF_WIDTH,
+  cameraHeight: CAMERA_HEIGHT,
+  lookAhead: LOOK_AHEAD,
+  geometryStep: GEOMETRY_STEP,
+  extension: EXTENSION,
+  edgeWidth: EDGE_WIDTH,
+  edgeElevation: EDGE_ELEVATION,
+  fogDensity: FOG_DENSITY,
+  cameraFov: CAMERA_FOV,
+  cameraNear: CAMERA_NEAR,
+  cameraFar: CAMERA_FAR,
+  cameraLookY: CAMERA_LOOK_Y,
+  toneMappingExposure: TONE_MAPPING_EXPOSURE,
+  pixelRatioCap: PIXEL_RATIO_CAP,
+  maxDeltaSeconds: MAX_DELTA_SECONDS,
+  fallbackFrameSeconds: FALLBACK_FRAME_SECONDS,
+  reducedMotionScale: REDUCED_MOTION_SCALE,
+  path: PATH,
+  poles: POLES,
+  milestones: MILESTONES,
+  stars: STARS,
+  streaks: STREAKS,
+  smoothing: SMOOTHING,
+  grade: GRADE_VIEW,
+  rainbow: RAINBOW,
+  heart: HEART,
+  bloom: BLOOM,
+  sky: SKY,
+} = RIDE_RENDER_CONFIG;
 
 function pathX(z: number): number {
-  return 50 * Math.sin((z / 1000) * Math.PI * 2) + 18 * Math.sin((z / 500) * Math.PI * 2);
+  return (
+    PATH.broadAmplitude *
+      Math.sin((z / PATH.broadWaveLength) * Math.PI * 2) +
+    PATH.detailAmplitude *
+      Math.sin((z / PATH.detailWaveLength) * Math.PI * 2)
+  );
 }
 
 function pathTangentX(z: number): number {
   return (
-    50 * ((Math.PI * 2) / 1000) * Math.cos((z / 1000) * Math.PI * 2) +
-    18 * ((Math.PI * 2) / 500) * Math.cos((z / 500) * Math.PI * 2)
+    PATH.broadAmplitude *
+      ((Math.PI * 2) / PATH.broadWaveLength) *
+      Math.cos((z / PATH.broadWaveLength) * Math.PI * 2) +
+    PATH.detailAmplitude *
+      ((Math.PI * 2) / PATH.detailWaveLength) *
+      Math.cos((z / PATH.detailWaveLength) * Math.PI * 2)
   );
 }
 
@@ -70,11 +90,6 @@ function lateral(z: number): { x: number; z: number } {
   const dx = pathTangentX(z);
   const length = Math.hypot(1, dx) || 1;
   return { x: 1 / length, z: -dx / length };
-}
-
-function smoothstep(edge0: number, edge1: number, value: number): number {
-  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
 }
 
 function formatMilestone(meters: number): string {
@@ -98,7 +113,7 @@ function buildRoadGeometry(): {
   const rightEdgeRouteZ: number[] = [];
   const roadIndices: number[] = [];
   const edgeIndices: number[] = [];
-  const edgeWidth = 0.14;
+  const edgeWidth = EDGE_WIDTH;
   const end = TRACK_LENGTH + EXTENSION;
 
   let row = 0;
@@ -114,19 +129,19 @@ function buildRoadGeometry(): {
     roadRouteZ.push(z, z);
     leftEdge.push(
       lx,
-      0.02,
+      EDGE_ELEVATION,
       lz,
       lx + normal.x * edgeWidth,
-      0.02,
+      EDGE_ELEVATION,
       lz + normal.z * edgeWidth,
     );
     leftEdgeRouteZ.push(z, z);
     rightEdge.push(
       rx,
-      0.02,
+      EDGE_ELEVATION,
       rz,
       rx - normal.x * edgeWidth,
-      0.02,
+      EDGE_ELEVATION,
       rz - normal.z * edgeWidth,
     );
     rightEdgeRouteZ.push(z, z);
@@ -160,22 +175,34 @@ function buildRoadGeometry(): {
   };
 }
 
-function buildPoles(warp: ElevationWarp): THREE.InstancedMesh {
-  const geometry = new THREE.CylinderGeometry(0.06, 0.06, 2.6, 5);
-  const material = new THREE.MeshBasicMaterial({ color: 0x2a9ec0, toneMapped: false });
-  const slots = (Math.floor((TRACK_LENGTH + EXTENSION) / POLE_INTERVAL) + 1) * 2;
+function buildPoles(
+  warp: ElevationWarp,
+  render: RenderThemeTokens,
+): THREE.InstancedMesh {
+  const geometry = new THREE.CylinderGeometry(
+    POLES.radius,
+    POLES.radius,
+    POLES.height,
+    POLES.radialSegments,
+  );
+  const material = new THREE.MeshBasicMaterial({
+    color: render.pole,
+    toneMapped: false,
+  });
+  const slots =
+    (Math.floor((TRACK_LENGTH + EXTENSION) / POLES.interval) + 1) * 2;
   const mesh = new THREE.InstancedMesh(geometry, material, slots);
   const matrix = new THREE.Matrix4();
   const routeZ: number[] = [];
   let index = 0;
 
-  for (let z = 0; z <= TRACK_LENGTH + EXTENSION; z += POLE_INTERVAL) {
+  for (let z = 0; z <= TRACK_LENGTH + EXTENSION; z += POLES.interval) {
     const x = pathX(z);
     const normal = lateral(z);
     for (const side of [-1, 1]) {
-      const px = x + normal.x * (ROAD_HALF_WIDTH + 0.45) * side;
-      const pz = z + normal.z * (ROAD_HALF_WIDTH + 0.45) * side;
-      matrix.makeTranslation(px, 1.3, pz);
+      const px = x + normal.x * (ROAD_HALF_WIDTH + POLES.shoulderOffset) * side;
+      const pz = z + normal.z * (ROAD_HALF_WIDTH + POLES.shoulderOffset) * side;
+      matrix.makeTranslation(px, POLES.centerY, pz);
       mesh.setMatrixAt(index, matrix);
       routeZ.push(z);
       index += 1;
@@ -190,27 +217,46 @@ function buildPoles(warp: ElevationWarp): THREE.InstancedMesh {
   return mesh;
 }
 
-function makeSignTexture(label: string, color: string, big: boolean): THREE.CanvasTexture {
+function makeSignTexture(
+  label: string,
+  color: string,
+  big: boolean,
+  render: RenderThemeTokens,
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 192;
-  canvas.height = 72;
+  canvas.width = MILESTONES.textureWidth;
+  canvas.height = MILESTONES.textureHeight;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D is not available for the sign.');
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = 'rgba(4, 8, 16, 0.88)';
+  ctx.fillStyle = render.signSurface;
   ctx.strokeStyle = color;
-  ctx.lineWidth = big ? 5 : 3;
+  ctx.lineWidth = big
+    ? MILESTONES.strokeWidthMajor
+    : MILESTONES.strokeWidthMinor;
   ctx.beginPath();
-  ctx.roundRect(3, 3, canvas.width - 6, canvas.height - 6, 10);
+  ctx.roundRect(
+    MILESTONES.textureInset,
+    MILESTONES.textureInset,
+    canvas.width - MILESTONES.textureInset * 2,
+    canvas.height - MILESTONES.textureInset * 2,
+    MILESTONES.textureCornerRadius,
+  );
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = color;
-  ctx.font = `600 ${big ? 36 : 30}px system-ui, sans-serif`;
+  ctx.font = `${MILESTONES.fontWeight} ${
+    big ? MILESTONES.fontMajor : MILESTONES.fontMinor
+  }px ${MILESTONES.fontFamily}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, canvas.width / 2, canvas.height / 2 + 1);
+  ctx.fillText(
+    label,
+    canvas.width / 2,
+    canvas.height / 2 + MILESTONES.textOffsetY,
+  );
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -225,30 +271,51 @@ interface MilestoneSign {
   big: boolean;
 }
 
-function buildMilestones(warp: ElevationWarp): {
+function buildMilestones(
+  warp: ElevationWarp,
+  render: RenderThemeTokens,
+): {
   signs: MilestoneSign[];
   poles: THREE.InstancedMesh;
 } {
   const signs: MilestoneSign[] = [];
-  const geometry = new THREE.CylinderGeometry(0.1, 0.1, 4.6, 6);
-  const material = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-  const count = Math.floor(TRACK_LENGTH / MILESTONE_INTERVAL) * 2 + 2;
+  const geometry = new THREE.CylinderGeometry(
+    MILESTONES.poleRadius,
+    MILESTONES.poleRadius,
+    MILESTONES.poleHeight,
+    MILESTONES.poleRadialSegments,
+  );
+  const material = new THREE.MeshBasicMaterial({
+    color: render.milestonePole,
+    toneMapped: false,
+  });
+  const count = Math.floor(TRACK_LENGTH / MILESTONES.interval) * 2 + 2;
   const poles = new THREE.InstancedMesh(geometry, material, count);
   const matrix = new THREE.Matrix4();
   const color = new THREE.Color();
   const routeZ: number[] = [];
   let index = 0;
 
-  for (let z = MILESTONE_INTERVAL; z < TRACK_LENGTH; z += MILESTONE_INTERVAL) {
+  for (let z = MILESTONES.interval; z < TRACK_LENGTH; z += MILESTONES.interval) {
     const x = pathX(z);
     const normal = lateral(z);
-    const rank = z % 10000 === 0 ? 3 : z % 1000 === 0 ? 2 : 1;
-    const signColor = rank === 3 ? '#e8c76a' : rank === 2 ? '#cfe7f5' : '#9fdcff';
+    const rank =
+      z % MILESTONES.majorInterval === 0
+        ? 3
+        : z % MILESTONES.minorInterval === 0
+          ? 2
+          : 1;
+    const signColor =
+      rank === 3
+        ? render.signMajor
+        : rank === 2
+          ? render.signMinor
+          : render.signDefault;
 
     for (const side of [-1, 1]) {
-      const px = x + normal.x * (ROAD_HALF_WIDTH + 0.55) * side;
-      const pz = z + normal.z * (ROAD_HALF_WIDTH + 0.55) * side;
-      matrix.makeTranslation(px, 2.3, pz);
+      const px = x + normal.x * (ROAD_HALF_WIDTH + MILESTONES.poleOffset) * side;
+      const pz = z + normal.z * (ROAD_HALF_WIDTH + MILESTONES.poleOffset) * side;
+      matrix.makeTranslation(px, MILESTONES.poleY, pz);
       poles.setMatrixAt(index, matrix);
       color.set(signColor);
       poles.setColorAt(index, color);
@@ -257,20 +324,25 @@ function buildMilestones(warp: ElevationWarp): {
     }
 
     const material = new THREE.SpriteMaterial({
-      map: makeSignTexture(formatMilestone(z), signColor, rank === 3),
+      map: makeSignTexture(formatMilestone(z), signColor, rank === 3, render),
       transparent: true,
       opacity: 0,
       depthWrite: false,
       toneMapped: false,
     });
     const sprite = new THREE.Sprite(material);
-    const scale = rank === 3 ? 11 : rank === 2 ? 9 : 7;
-    sprite.scale.set(scale, scale * 0.375, 1);
+    const scale =
+      rank === 3
+        ? MILESTONES.scaleMajor
+        : rank === 2
+          ? MILESTONES.scaleMinor
+          : MILESTONES.scaleDefault;
+    sprite.scale.set(scale, scale * MILESTONES.spriteAspect, 1);
     // Hang the sign over the road centre so it reads between the two marker
     // poles instead of floating off the left shoulder.
-    sprite.position.set(x, 7, z);
+    sprite.position.set(x, MILESTONES.spriteY, z);
     sprite.visible = false;
-    sprite.renderOrder = 10;
+    sprite.renderOrder = MILESTONES.renderOrder;
     signs.push({ sprite, material, baseZ: z, color: signColor, big: rank === 3 });
   }
 
@@ -283,19 +355,18 @@ function buildMilestones(warp: ElevationWarp): {
   return { signs, poles };
 }
 
-function buildStars(): THREE.Points {
-  const count = 700;
-  const positions = new Float32Array(count * 3);
-  for (let i = 0; i < count; i += 1) {
-    positions[i * 3] = (Math.random() - 0.5) * 500;
-    positions[i * 3 + 1] = 10 + Math.random() * 180;
-    positions[i * 3 + 2] = (Math.random() - 0.3) * 500;
+function buildStars(render: RenderThemeTokens): THREE.Points {
+  const positions = new Float32Array(STARS.count * 3);
+  for (let i = 0; i < STARS.count; i += 1) {
+    positions[i * 3] = (Math.random() - 0.5) * STARS.xSpread;
+    positions[i * 3 + 1] = STARS.yMin + Math.random() * STARS.ySpread;
+    positions[i * 3 + 2] = (Math.random() + STARS.zOffset) * STARS.zSpread;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   const material = new THREE.PointsMaterial({
-    color: 0xbfdfff,
-    size: 0.9,
+    color: render.star,
+    size: STARS.size,
     sizeAttenuation: true,
     fog: false,
   });
@@ -313,7 +384,7 @@ interface Streak {
  * Decorative roadside speed streaks. They close faster than the road surface,
  * which raises perceived speed without disturbing the distance mapping.
  */
-function buildSpeedStreaks(): {
+function buildSpeedStreaks(render: RenderThemeTokens): {
   mesh: THREE.LineSegments;
   update: (
     dt: number,
@@ -323,13 +394,12 @@ function buildSpeedStreaks(): {
   ) => void;
   setColor: (color: THREE.ColorRepresentation) => void;
 } {
-  const COUNT = 80;
   const geometry = new THREE.BufferGeometry();
-  const positions = new Float32Array(COUNT * 2 * 3);
+  const positions = new Float32Array(STREAKS.count * 2 * 3);
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
   const material = new THREE.LineBasicMaterial({
-    color: 0x3fdcff,
+    color: render.streak,
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
@@ -340,12 +410,17 @@ function buildSpeedStreaks(): {
   const mesh = new THREE.LineSegments(geometry, material);
   mesh.frustumCulled = false;
 
-  const streaks: Streak[] = Array.from({ length: COUNT }, () => ({
-    ahead: Math.random() * 170,
-    offset: (Math.random() < 0.5 ? -1 : 1) * (ROAD_HALF_WIDTH + 1 + Math.random() * 6),
-    height: 0.2 + Math.random() * 3,
-    length: 2 + Math.random() * 5,
-  }));
+  const spawn = (): Streak => ({
+    ahead: Math.random() * STREAKS.aheadSpread,
+    offset:
+      (Math.random() < 0.5 ? -1 : 1) *
+      (ROAD_HALF_WIDTH +
+        STREAKS.offsetClearance +
+        Math.random() * STREAKS.offsetSpread),
+    height: STREAKS.heightMin + Math.random() * STREAKS.heightSpread,
+    length: STREAKS.lengthMin + Math.random() * STREAKS.lengthSpread,
+  });
+  const streaks: Streak[] = Array.from({ length: STREAKS.count }, spawn);
 
   function update(
     dt: number,
@@ -354,21 +429,27 @@ function buildSpeedStreaks(): {
     grade: number,
   ): void {
     const speedMs = Math.max(0, speedKmh) / 3.6;
-    const closing = speedMs * 1.8;
-    material.opacity = Math.min(0.45, (speedMs / 12) * 0.45);
+    const closing = speedMs * STREAKS.closingScale;
+    material.opacity = Math.min(
+      STREAKS.maxOpacity,
+      (speedMs / STREAKS.opacitySpeedDivisor) * STREAKS.maxOpacity,
+    );
 
     const attribute = geometry.getAttribute('position') as THREE.BufferAttribute;
     const array = attribute.array as Float32Array;
 
-    for (let i = 0; i < COUNT; i += 1) {
+    for (let i = 0; i < STREAKS.count; i += 1) {
       const streak = streaks[i];
       streak.ahead -= closing * dt;
-      if (streak.ahead < -5) {
-        streak.ahead = 130 + Math.random() * 50;
+      if (streak.ahead < STREAKS.despawnZ) {
+        Object.assign(streak, spawn());
+        streak.ahead =
+          STREAKS.respawnMin + Math.random() * STREAKS.respawnSpread;
         streak.offset =
-          (Math.random() < 0.5 ? -1 : 1) * (ROAD_HALF_WIDTH + 1 + Math.random() * 6);
-        streak.height = 0.2 + Math.random() * 3;
-        streak.length = 2 + Math.random() * 5;
+          (Math.random() < 0.5 ? -1 : 1) *
+          (ROAD_HALF_WIDTH +
+            STREAKS.offsetClearance +
+            Math.random() * STREAKS.offsetSpread);
       }
 
       const z1 = cameraZ + streak.ahead;
@@ -399,16 +480,22 @@ function buildSpeedStreaks(): {
 }
 
 export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
+  const theme = getThemeTokens();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = TONE_MAPPING_EXPOSURE;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x03040a);
-  scene.fog = new THREE.FogExp2(0x03040a, 0.007);
+  scene.background = new THREE.Color(theme.render.sceneBackground);
+  scene.fog = new THREE.FogExp2(theme.render.sceneFog, FOG_DENSITY);
 
-  const camera = new THREE.PerspectiveCamera(76, 1, 0.1, 600);
+  const camera = new THREE.PerspectiveCamera(
+    CAMERA_FOV,
+    1,
+    CAMERA_NEAR,
+    CAMERA_FAR,
+  );
   const elevationWarp = createElevationWarp(TRACK_LENGTH);
   scene.add(
     createGround3D(
@@ -420,12 +507,13 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
         lateral,
       },
       elevationWarp,
+      theme.render,
     ),
   );
 
   const road = buildRoadGeometry();
   const roadMaterial = new THREE.MeshBasicMaterial({
-    color: 0x141d33,
+    color: theme.render.road,
     side: THREE.DoubleSide,
   });
   installFlatElevationWarp(roadMaterial, elevationWarp);
@@ -434,12 +522,12 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   scene.add(roadMesh);
 
   const leftEdgeMaterial = new THREE.MeshBasicMaterial({
-    color: 0x3fdcff,
+    color: theme.render.neonLeft,
     side: THREE.DoubleSide,
     toneMapped: false,
   });
   const rightEdgeMaterial = new THREE.MeshBasicMaterial({
-    color: 0xff4fd8,
+    color: theme.render.neonRight,
     side: THREE.DoubleSide,
     toneMapped: false,
   });
@@ -451,14 +539,14 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   rightEdgeMesh.frustumCulled = false;
   scene.add(leftEdgeMesh, rightEdgeMesh);
 
-  const poles = buildPoles(elevationWarp);
+  const poles = buildPoles(elevationWarp, theme.render);
   scene.add(poles);
   const poleMaterial = poles.material as THREE.MeshBasicMaterial;
 
-  const streaks = buildSpeedStreaks();
+  const streaks = buildSpeedStreaks(theme.render);
   scene.add(streaks.mesh);
 
-  const milestones = buildMilestones(elevationWarp);
+  const milestones = buildMilestones(elevationWarp, theme.render);
   scene.add(milestones.poles);
   for (const sign of milestones.signs) scene.add(sign.sprite);
 
@@ -466,9 +554,9 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      topColor: { value: new THREE.Color(0x02030a) },
-      horizonColor: { value: new THREE.Color(0x1b3a6b) },
-      groundColor: { value: new THREE.Color(0x03050a) },
+      topColor: { value: new THREE.Color(theme.render.skyTop) },
+      horizonColor: { value: new THREE.Color(theme.render.skyHorizon) },
+      groundColor: { value: new THREE.Color(theme.render.skyGround) },
     },
     vertexShader: `
       varying vec3 vPosition;
@@ -484,25 +572,37 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
       uniform vec3 groundColor;
       void main() {
         float h = normalize(vPosition).y;
-        vec3 sky = mix(horizonColor, topColor, smoothstep(0.0, 0.28, h));
-        vec3 color = mix(groundColor, sky, smoothstep(-0.04, 0.02, h));
-        float glow = exp(-pow(h / 0.05, 2.0)) * 0.16 * step(0.0, h);
-        color += horizonColor * glow * 0.5;
+        vec3 sky = mix(horizonColor, topColor, smoothstep(0.0, ${SKY.topRamp.toFixed(2)}, h));
+        vec3 color = mix(groundColor, sky, smoothstep(${SKY.groundRampLow.toFixed(2)}, ${SKY.groundRampHigh.toFixed(2)}, h));
+        float glow = exp(-pow(h / ${SKY.glowDivisor.toFixed(2)}, ${SKY.glowExponent.toFixed(1)})) * ${SKY.glowStrength.toFixed(2)} * step(0.0, h);
+        color += horizonColor * glow * ${SKY.glowMultiplier.toFixed(2)};
         gl_FragColor = vec4(color, 1.0);
       }
     `,
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), skyMaterial);
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(
+      SKY.radius,
+      SKY.widthSegments,
+      SKY.heightSegments,
+    ),
+    skyMaterial,
+  );
   sky.frustumCulled = false;
 
-  const stars = buildStars();
+  const stars = buildStars(theme.render);
   const backdrop = new THREE.Group();
   backdrop.add(sky, stars);
   scene.add(backdrop);
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.7, 0.4, 0.25);
+  const bloom = new UnrealBloomPass(
+    new THREE.Vector2(1, 1),
+    BLOOM.strength,
+    BLOOM.radius,
+    BLOOM.threshold,
+  );
   composer.addPass(bloom);
 
   let targetSpeed = 0;
@@ -518,7 +618,7 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   let maxHr = 0;
   let hasHeartRate = false;
   let heartPhase = 0;
-  let rainbowPhase = 0.52;
+  let rainbowPhase = RAINBOW.initialPhase;
   const rainbowLeft = new THREE.Color();
   const rainbowRight = new THREE.Color();
   let milestoneLoop = 0;
@@ -529,7 +629,12 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
     for (const sign of milestones.signs) {
       const label = formatMilestone(loop * TRACK_LENGTH + sign.baseZ);
       sign.material.map?.dispose();
-      sign.material.map = makeSignTexture(label, sign.color, sign.big);
+      sign.material.map = makeSignTexture(
+        label,
+        sign.color,
+        sign.big,
+        theme.render,
+      );
       sign.material.needsUpdate = true;
     }
   }
@@ -551,7 +656,7 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   function resize(): void {
     const nextWidth = canvas.clientWidth;
     const nextHeight = canvas.clientHeight;
-    const nextRatio = Math.min(window.devicePixelRatio || 1, 1.75);
+    const nextRatio = Math.min(window.devicePixelRatio || 1, PIXEL_RATIO_CAP);
     if (nextWidth === width && nextHeight === height && nextRatio === pixelRatio) return;
 
     width = nextWidth;
@@ -566,13 +671,18 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
   }
 
   function update(dt: number): void {
-    const motionScale = reduced ? 0.15 : 1;
+    const motionScale = reduced ? REDUCED_MOTION_SCALE : 1;
 
     // Ease into speed changes and coast more gently when slowing down.
-    const speedTau = targetSpeed > displaySpeed ? SPEED_ACCEL_TAU : SPEED_BRAKE_TAU;
+    const speedTau =
+      targetSpeed > displaySpeed
+        ? SMOOTHING.speedAccelTau
+        : SMOOTHING.speedBrakeTau;
     displaySpeed += (targetSpeed - displaySpeed) * (1 - Math.exp(-dt / speedTau));
     const cadenceTau =
-      targetCadence > displayCadence ? CADENCE_ACCEL_TAU : CADENCE_BRAKE_TAU;
+      targetCadence > displayCadence
+        ? SMOOTHING.cadenceAccelTau
+        : SMOOTHING.cadenceBrakeTau;
     displayCadence +=
       (targetCadence - displayCadence) * (1 - Math.exp(-dt / cadenceTau));
 
@@ -583,36 +693,54 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
     if (hasDistance) {
       displayDistance += motionStep;
       const difference = targetDistance - displayDistance;
-      if (Math.abs(difference) > 30) displayDistance = targetDistance;
-      else if (difference > 0 && displaySpeed > 0.5) {
-        displayDistance += difference * (1 - Math.exp(-dt / DISTANCE_CATCHUP_TAU));
+      if (Math.abs(difference) > SMOOTHING.distanceSnap) {
+        displayDistance = targetDistance;
+      } else if (difference > 0 && displaySpeed > SMOOTHING.catchupMinSpeed) {
+        displayDistance +=
+          difference * (1 - Math.exp(-dt / SMOOTHING.distanceCatchupTau));
       }
     } else {
       displayDistance += motionStep;
     }
 
     displayGrade +=
-      (targetGrade - displayGrade) * (1 - Math.exp(-dt / GRADE_TAU));
+      (targetGrade - displayGrade) * (1 - Math.exp(-dt / SMOOTHING.gradeTau));
 
     const intensity = hasHeartRate ? heartRateIntensity(heartRate, maxHr) : 0;
     const beatSource = hasHeartRate ? heartRate : Math.max(0, displayCadence);
     heartPhase = (heartPhase + (Math.max(0, beatSource) / 60) * dt) % 1;
     const beat = 0.5 + 0.5 * Math.cos(heartPhase * Math.PI * 2);
-    const amount = hasHeartRate ? 0.06 + 0.14 * intensity : 0.03;
-    bloom.strength = 0.7 * (1 - amount + amount * beat);
+    const amount = hasHeartRate
+      ? HEART.beatIntensityBase + HEART.beatIntensityRange * intensity
+      : HEART.noSignalBeatAmount;
+    bloom.strength = BLOOM.strength * (1 - amount + amount * beat);
 
     if (!hasHeartRate) {
       // Tie the rainbow to pedal speed: one hue sweep every ~7 revolutions,
       // so it freezes when the rider stops and quickens with cadence.
       rainbowPhase =
-        (rainbowPhase + (Math.max(0, displayCadence) / 60) * dt * RAINBOW_CYCLES_PER_REV) % 1;
-      rainbowLeft.setHSL(rainbowPhase, 1, 0.55);
-      rainbowRight.setHSL((rainbowPhase + 0.12) % 1, 1, 0.55);
+        (rainbowPhase +
+          (Math.max(0, displayCadence) / 60) *
+            dt *
+            RAINBOW.cyclesPerRev) %
+        1;
+      rainbowLeft.setHSL(
+        rainbowPhase,
+        RAINBOW.saturation,
+        RAINBOW.lightness,
+      );
+      rainbowRight.setHSL(
+        (rainbowPhase + RAINBOW.secondaryOffset) % 1,
+        RAINBOW.saturation,
+        RAINBOW.lightness,
+      );
       leftEdgeMaterial.color.copy(rainbowLeft);
       rightEdgeMaterial.color.copy(rainbowRight);
-      poleMaterial.color.copy(rainbowLeft).multiplyScalar(0.65);
+      poleMaterial.color.copy(rainbowLeft).multiplyScalar(RAINBOW.poleScale);
       streaks.setColor(rainbowLeft);
-      skyMaterial.uniforms.horizonColor.value.copy(rainbowLeft).multiplyScalar(0.12);
+      skyMaterial.uniforms.horizonColor.value
+        .copy(rainbowLeft)
+        .multiplyScalar(RAINBOW.skyTint);
     }
 
     updateMilestoneLabels(Math.floor(displayDistance / TRACK_LENGTH));
@@ -624,16 +752,22 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
     const ahead = z + LOOK_AHEAD;
     const lookLift =
       elevationLiftAt(ahead, z, displayGrade, TRACK_LENGTH) *
-      CAMERA_GRADE_FOLLOW;
-    camera.lookAt(pathX(ahead), lookLift + 0.6, ahead);
+      GRADE_VIEW.cameraFollow;
+    camera.lookAt(pathX(ahead), lookLift + CAMERA_LOOK_Y, ahead);
     for (const sign of milestones.signs) {
       sign.sprite.position.y =
-        7 + elevationLiftAt(sign.baseZ, z, displayGrade, TRACK_LENGTH);
+        MILESTONES.spriteY +
+        elevationLiftAt(sign.baseZ, z, displayGrade, TRACK_LENGTH);
       const distance = camera.position.distanceTo(sign.sprite.position);
       const fade =
-        1 - smoothstep(MILESTONE_FADE_NEAR, MILESTONE_FADE_FAR, distance);
+        1 -
+        smoothstep(
+          MILESTONES.fadeNear,
+          MILESTONES.fadeFar,
+          distance,
+        );
       sign.material.opacity = fade;
-      sign.sprite.visible = fade > 0.015;
+      sign.sprite.visible = fade > MILESTONES.visibilityThreshold;
     }
     backdrop.position.copy(camera.position);
     streaks.update(dt, z, displaySpeed, displayGrade);
@@ -647,9 +781,10 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
 
   function frame(now: number): void {
     if (!running) return;
-    const delta = lastFrame === 0 ? 1 / 60 : (now - lastFrame) / 1000;
+    const delta =
+      lastFrame === 0 ? FALLBACK_FRAME_SECONDS : (now - lastFrame) / 1000;
     lastFrame = now;
-    update(Math.min(0.05, delta));
+    update(Math.min(MAX_DELTA_SECONDS, delta));
     draw();
     raf = requestAnimationFrame(frame);
   }
@@ -670,15 +805,20 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
         hasHeartRate = true;
         heartRate = bpm;
         maxHr = maxHeartRate;
-        const primary = heartRateZoneColor(bpm, maxHeartRate);
-        const secondary = heartRateZoneColor(bpm + 12, maxHeartRate);
+        const primary = heartRateColor(bpm, maxHeartRate);
+        const secondary = heartRateColor(
+          bpm + HEART.secondaryBpmOffset,
+          maxHeartRate,
+        );
         leftEdgeMaterial.color.set(primary);
         rightEdgeMaterial.color.set(secondary);
-        poleMaterial.color.set(primary).multiplyScalar(0.65);
+        poleMaterial.color.set(primary).multiplyScalar(RAINBOW.poleScale);
         streaks.setColor(primary);
         // Keep the sky tint well below the bloom threshold; the road and
         // poles carry the full zone colour.
-        skyMaterial.uniforms.horizonColor.value.set(primary).multiplyScalar(0.12);
+        skyMaterial.uniforms.horizonColor.value
+          .set(primary)
+          .multiplyScalar(RAINBOW.skyTint);
       } else {
         // The render loop paints the cadence-driven rainbow while there is no
         // heart-rate signal.
@@ -689,7 +829,7 @@ export function createRoad3D(canvas: HTMLCanvasElement): RideSceneHandle {
       const physical = Number.isFinite(grade)
         ? Math.min(GRADE_MAX, Math.max(GRADE_MIN, grade))
         : 0;
-      targetGrade = physical * GRADE_VISUAL_SCALE;
+      targetGrade = physical * GRADE_VIEW.visualScale;
     },
     start() {
       if (running) return;
