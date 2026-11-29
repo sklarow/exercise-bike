@@ -1,5 +1,6 @@
 import {
-  exactResistanceOnTarget,
+  DISTANCE_FREE_WINDOW_M,
+  distanceResistanceOnTarget,
   isDistanceProgram,
   phaseAt,
   phaseAtDistance,
@@ -26,10 +27,14 @@ export interface ProgramView {
   countdownRemaining: number;
   waitingForActivity: boolean;
   showTransition: boolean;
-  /** Distance programs only: the current segment's exact resistance. */
+  /** Distance programs only: the current segment's resistance target. */
   requiredResistance?: number;
   /** Distance programs only: progress is frozen until the target is matched. */
   resistanceBlocked?: boolean;
+  /** Distance programs only: the final 200 m before a new segment is unlocked. */
+  freeTransition?: boolean;
+  /** Distance programs only: the following segment's resistance during free transition. */
+  nextResistance?: number;
 }
 
 const INITIAL_ADJUSTMENT_SECONDS = 30;
@@ -133,7 +138,14 @@ export class ProgramPlayer {
       this.finish(program);
       return;
     }
-    if (!exactResistanceOnTarget(position.phase, this.latestResistance)) {
+    const nextPhase = program.phases[position.index + 1];
+    const freeTransition =
+      nextPhase !== undefined &&
+      position.phaseRemaining <= DISTANCE_FREE_WINDOW_M;
+    if (
+      !freeTransition &&
+      !distanceResistanceOnTarget(position.phase, this.latestResistance)
+    ) {
       this.emit();
       return;
     }
@@ -324,12 +336,22 @@ export class ProgramPlayer {
 
     let requiredResistance: number | undefined;
     let resistanceBlocked: boolean | undefined;
+    let freeTransition: boolean | undefined;
+    let nextResistance: number | undefined;
     if (distancePosition) {
       requiredResistance = distancePosition.phase.resistance;
-      resistanceBlocked = !exactResistanceOnTarget(
-        distancePosition.phase,
-        this.latestResistance,
-      );
+      freeTransition =
+        next !== null &&
+        distancePosition.phaseRemaining <= DISTANCE_FREE_WINDOW_M;
+      if (freeTransition && next && 'resistance' in next) {
+        nextResistance = next.resistance;
+        resistanceBlocked = false;
+      } else {
+        resistanceBlocked = !distanceResistanceOnTarget(
+          distancePosition.phase,
+          this.latestResistance,
+        );
+      }
     }
 
     this.onChange({
@@ -345,6 +367,8 @@ export class ProgramPlayer {
       showTransition: this.status === 'running' && performance.now() < this.transitionUntil,
       requiredResistance,
       resistanceBlocked,
+      freeTransition,
+      nextResistance,
     });
   }
 }
