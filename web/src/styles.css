@@ -1160,6 +1160,15 @@ body.riding .placeholder {
   font-size: 11px;
 }
 
+.ride-race-time {
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+
+.ride-race-time .ride-avg-value {
+  font-variant-numeric: tabular-nums;
+}
+
 .ride-hr-value {
   transition: color 300ms ease;
 }
@@ -2076,6 +2085,10 @@ body.riding .placeholder {
   margin-inline: -10px;
 }
 
+.program-plan-row-distance {
+  grid-template-columns: 108px minmax(0, 1fr) 124px;
+}
+
 .plan-time {
   color: var(--ink-secondary);
   font-size: 13px;
@@ -2278,6 +2291,30 @@ body.riding .placeholder {
   font-size: clamp(24px, 3vw, 30px);
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+
+.finish-time {
+  margin: 20px 0 10px;
+}
+
+.finish-time-label {
+  margin: 0;
+  color: rgba(230, 224, 233, 0.72);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.finish-time-value {
+  margin: 6px 0 0;
+  color: #f5f3ff;
+  font-size: clamp(56px, 9vw, 88px);
+  font-weight: 300;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 28px rgba(192, 132, 252, 0.45);
 }
 
 .finish-score {

@@ -3,7 +3,11 @@ import './styles.css';
 import { mergeBikeState, type BikeState } from '../../src/ftms';
 import { gradeForPhase, gradeFromResistance } from '../../src/grade';
 import { maxHeartRate } from '../../src/hr-zones';
-import { CADENCE_HIIT, type WorkoutProgram } from '../../src/program';
+import {
+  isDistanceProgram,
+  PROGRAMS,
+  type WorkoutProgram,
+} from '../../src/program';
 import { ProgramScorer } from '../../src/program-score';
 import { RollingAverage } from '../../src/rolling-average';
 import { SessionAverages } from '../../src/session-averages';
@@ -19,6 +23,7 @@ import {
   initProfile,
   initProgramUI,
   initTheme,
+  populateProgramModal,
   render,
   resetProgramDetails,
   renderHint,
@@ -233,8 +238,9 @@ function syncBike(activity?: 'riding' | 'idle'): void {
       ? { bike: session, averages, activity }
       : { bike: session, averages },
   );
-  feedRideScene();
   programPlayer.setActive(isActivityActive());
+  programPlayer.setRideTelemetry(session?.totalDistance, session?.resistanceLevel);
+  feedRideScene();
 }
 
 function resetSessionStats(includeElapsed = false): void {
@@ -292,38 +298,60 @@ function handleProgramChange(program: ProgramView | null): void {
     return;
   }
 
+  const distanceProgram = isDistanceProgram(program.program);
+  const timeProgram =
+    program.program.metric === 'time' ? program.program : undefined;
+
   if (status === 'arming') {
     stopCelebration();
-    if (lastProgramStatus !== 'arming' || !programScorer) {
-      programScorer = new ProgramScorer(program.program);
+    if (distanceProgram) {
+      programScorer = undefined;
+      nextScoreSecond = 0;
+    } else if (timeProgram && (lastProgramStatus !== 'arming' || !programScorer)) {
+      programScorer = new ProgramScorer(timeProgram);
       nextScoreSecond = 0;
     }
     update({ program, programScore: undefined, programFinish: undefined });
   } else if (status === 'running') {
-    if (!programScorer) {
-      programScorer = new ProgramScorer(program.program);
-      nextScoreSecond = 0;
+    if (!distanceProgram && timeProgram) {
+      if (!programScorer) {
+        programScorer = new ProgramScorer(timeProgram);
+        nextScoreSecond = 0;
+      }
+      sampleProgramSeconds(Math.min(program.total, Math.floor(program.elapsed)));
     }
-    sampleProgramSeconds(Math.min(program.total, Math.floor(program.elapsed)));
     update({ program });
   } else if (status === 'finished') {
-    if (!programScorer) {
-      programScorer = new ProgramScorer(program.program);
-      nextScoreSecond = 0;
-    }
-    sampleProgramSeconds(program.total);
+    if (distanceProgram) {
+      if (lastProgramStatus !== 'finished') {
+        // Freeze the finish fields; the rider may keep rolling behind the overlay.
+        const finish = {
+          distance: view.bike?.totalDistance,
+          energy: view.bike?.totalEnergy,
+          seconds: program.elapsed,
+        };
+        update({ program, programScore: undefined, programFinish: finish });
+        stopCelebration();
+        celebrationStop = startConfetti(els.finishConfetti, 80);
+      }
+    } else if (timeProgram) {
+      if (!programScorer) {
+        programScorer = new ProgramScorer(timeProgram);
+        nextScoreSecond = 0;
+      }
+      sampleProgramSeconds(program.total);
 
-    if (lastProgramStatus !== 'finished') {
-      const score = programScorer.result();
-      // Snapshot these now so the finish card stays fixed while the rider keeps
-      // rolling behind the overlay.
-      const finish = {
-        distance: view.bike?.totalDistance,
-        energy: view.bike?.totalEnergy,
-      };
-      update({ program, programScore: score, programFinish: finish });
-      stopCelebration();
-      celebrationStop = startConfetti(els.finishConfetti, score.score);
+      if (lastProgramStatus !== 'finished') {
+        const score = programScorer.result();
+        const finish = {
+          distance: view.bike?.totalDistance,
+          energy: view.bike?.totalEnergy,
+          seconds: program.elapsed,
+        };
+        update({ program, programScore: score, programFinish: finish });
+        stopCelebration();
+        celebrationStop = startConfetti(els.finishConfetti, score.score);
+      }
     }
   } else {
     update({ program });
@@ -534,10 +562,14 @@ function startProgram(program: WorkoutProgram): void {
 }
 
 let programModalTrigger: HTMLElement | undefined;
+let modalProgram: WorkoutProgram | undefined;
 
-function openProgramModal(trigger: HTMLElement): void {
+function openProgramModal(program: WorkoutProgram, trigger: HTMLElement): void {
   programModalTrigger = trigger;
+  modalProgram = program;
+  populateProgramModal(els, program);
   els.programModal.hidden = false;
+  refresh();
   els.programModalClose.focus();
 }
 
@@ -609,11 +641,24 @@ function confirmResetRide(): void {
   resetSessionStats(true);
 }
 
-els.programStart.addEventListener('click', () => startProgram(CADENCE_HIIT));
-els.programMore.addEventListener('click', () => openProgramModal(els.programMore));
+els.programGrid.addEventListener('click', (event) => {
+  const target =
+    event.target instanceof Element
+      ? event.target.closest<HTMLElement>('[data-program-id]')
+      : null;
+  if (!target) return;
+  const program = PROGRAMS.find(
+    (candidate) => candidate.id === target.dataset.programId,
+  );
+  if (!program) return;
+  if (target.dataset.action === 'start') startProgram(program);
+  else if (target.dataset.action === 'more') openProgramModal(program, target);
+});
 els.programModalClose.addEventListener('click', () => closeProgramModal());
 els.programModalCancel.addEventListener('click', () => closeProgramModal());
-els.programModalStart.addEventListener('click', () => startProgram(CADENCE_HIIT));
+els.programModalStart.addEventListener('click', () => {
+  if (modalProgram) startProgram(modalProgram);
+});
 els.programModal.addEventListener('click', (event) => {
   if (event.target === els.programModal) closeProgramModal();
 });

@@ -3,11 +3,17 @@ import test from 'node:test';
 
 import {
   CADENCE_HIIT,
+  NEON_FLOW,
   compareRange,
+  exactResistanceOnTarget,
   formatEffort,
+  formatResistanceTarget,
   formatRpm,
   phaseAt,
+  phaseAtDistance,
+  programDistance,
   programDuration,
+  programLength,
   resistanceBand,
   rpmBand,
 } from './program';
@@ -72,4 +78,50 @@ test('effort labels match the program table', () => {
   assert.equal(formatEffort(CADENCE_HIIT.phases[1]), '8/10');
   assert.equal(formatEffort(CADENCE_HIIT.phases[3]), '8.5/10');
   assert.equal(formatEffort(CADENCE_HIIT.phases[8]), '2/10');
+});
+
+test('the distance program has varied ten-metre segments totalling 2.5 km', () => {
+  assert.equal(NEON_FLOW.metric, 'distance');
+  assert.equal(programDistance(NEON_FLOW), 2500);
+  assert.equal(programLength(NEON_FLOW), 2500);
+  assert.deepEqual(
+    NEON_FLOW.phases.map((phase) => phase.distanceM),
+    [400, 300, 800, 200, 300, 300, 200],
+  );
+  assert.ok(NEON_FLOW.phases.every((phase) => phase.distanceM % 10 === 0));
+});
+
+test('phaseAtDistance hits distance boundaries exactly', () => {
+  const start = phaseAtDistance(NEON_FLOW, 0);
+  assert.equal(start?.phase.id, 'segment-warmup');
+  assert.equal(start?.phaseElapsed, 0);
+  assert.equal(start?.totalRemaining, 2500);
+
+  assert.equal(phaseAtDistance(NEON_FLOW, 399.9)?.phase.id, 'segment-warmup');
+  const rolling = phaseAtDistance(NEON_FLOW, 400);
+  assert.equal(rolling?.phase.id, 'segment-rolling');
+  assert.equal(rolling?.phaseElapsed, 0);
+  assert.equal(rolling?.totalRemaining, 2100);
+
+  assert.equal(phaseAtDistance(NEON_FLOW, 700)?.phase.id, 'segment-climb-1');
+  assert.equal(phaseAtDistance(NEON_FLOW, 1500)?.phase.id, 'segment-recover');
+  assert.equal(phaseAtDistance(NEON_FLOW, 1700)?.phase.id, 'segment-power');
+  assert.equal(phaseAtDistance(NEON_FLOW, 2000)?.phase.id, 'segment-cruise');
+  assert.equal(phaseAtDistance(NEON_FLOW, 2300)?.phase.id, 'segment-cooldown');
+  assert.equal(phaseAtDistance(NEON_FLOW, 2499.9)?.phase.id, 'segment-cooldown');
+  assert.equal(phaseAtDistance(NEON_FLOW, 2500), null);
+  assert.equal(phaseAtDistance(NEON_FLOW, Number.NaN), null);
+  assert.equal(phaseAtDistance(NEON_FLOW, -1), null);
+});
+
+test('distance phases use exact resistance targets', () => {
+  const first = NEON_FLOW.phases[0];
+  assert.equal(formatResistanceTarget(first), '30');
+  assert.equal(exactResistanceOnTarget(first, 30), true);
+  assert.equal(exactResistanceOnTarget(first, 29), false);
+  assert.equal(exactResistanceOnTarget(first, 31), false);
+  assert.equal(exactResistanceOnTarget(first, 30.4), true);
+  assert.equal(exactResistanceOnTarget(first, undefined), false);
+  assert.equal(exactResistanceOnTarget(first, Number.NaN), false);
+  assert.equal(formatResistanceTarget(CADENCE_HIIT.phases[0]), '30–40');
 });

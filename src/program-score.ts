@@ -12,8 +12,8 @@
 import {
   phaseAt,
   resistanceBand,
-  type WorkoutPhase,
-  type WorkoutProgram,
+  type TimeWorkoutPhase,
+  type TimeWorkoutProgram,
 } from './program';
 
 export const CADENCE_TOLERANCE_RPM = 10;
@@ -40,20 +40,20 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-export function cadenceOnTarget(phase: WorkoutPhase, cadence: number): boolean {
+export function cadenceOnTarget(phase: TimeWorkoutPhase, cadence: number): boolean {
   if (!Number.isFinite(cadence)) return false;
   const [min, max] = phase.rpm;
   if (cadence < min) return false;
   return phase.rpmOpenMax === true || cadence <= max;
 }
 
-export function resistanceOnTarget(phase: WorkoutPhase, resistance: number): boolean {
+export function resistanceOnTarget(phase: TimeWorkoutPhase, resistance: number): boolean {
   if (!Number.isFinite(resistance)) return false;
   const [min, max] = resistanceBand(phase);
   return resistance >= min && resistance <= max;
 }
 
-export function cadenceCredit(phase: WorkoutPhase, cadence: number): number {
+export function cadenceCredit(phase: TimeWorkoutPhase, cadence: number): number {
   if (!Number.isFinite(cadence)) return 0;
   const [min, max] = phase.rpm;
   if (cadence < min) return clamp01(1 - (min - cadence) / CADENCE_TOLERANCE_RPM);
@@ -61,7 +61,7 @@ export function cadenceCredit(phase: WorkoutPhase, cadence: number): number {
   return clamp01(1 - (cadence - max) / CADENCE_TOLERANCE_RPM);
 }
 
-export function resistanceCredit(phase: WorkoutPhase, resistance: number): number {
+export function resistanceCredit(phase: TimeWorkoutPhase, resistance: number): number {
   if (!Number.isFinite(resistance)) return 0;
   const [min, max] = resistanceBand(phase);
   if (resistance >= min && resistance <= max) return 1;
@@ -70,7 +70,7 @@ export function resistanceCredit(phase: WorkoutPhase, resistance: number): numbe
 }
 
 export function scoreSample(
-  phase: WorkoutPhase,
+  phase: TimeWorkoutPhase,
   cadence: number | undefined,
   resistance: number | undefined,
 ): ScoreSample {
@@ -95,7 +95,7 @@ export class ProgramScorer {
   private resistanceHits = 0;
 
   constructor(
-    private readonly program: WorkoutProgram,
+    private readonly program: TimeWorkoutProgram,
     private readonly adjustSeconds = PHASE_ADJUST_SECONDS,
   ) {}
 

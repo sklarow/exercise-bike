@@ -6,7 +6,11 @@
  * ride uses the live knob. The renderer turns this decimal grade into a
  * camera-relative elevation lift.
  */
-import { resistanceBand, type WorkoutPhase } from './program';
+import {
+  isDistancePhase,
+  resistanceBand,
+  type WorkoutPhase,
+} from './program';
 
 export const GRADE_NEUTRAL_RESISTANCE = 40;
 export const GRADE_PER_RESISTANCE = 0.0015;
@@ -23,8 +27,9 @@ export function gradeFromResistance(resistance: number | undefined): number {
   return (clamped - GRADE_NEUTRAL_RESISTANCE) * GRADE_PER_RESISTANCE;
 }
 
-/** Midpoint of a phase's resistance target band. */
+/** Planned resistance target: exact for distance phases, band midpoint for time. */
 export function programTargetResistance(phase: WorkoutPhase): number {
+  if (isDistancePhase(phase)) return phase.resistance;
   const [low, high] = resistanceBand(phase);
   return (low + high) / 2;
 }

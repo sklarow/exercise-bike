@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CADENCE_HIIT, type WorkoutPhase, type WorkoutProgram } from './program';
+import {
+  CADENCE_HIIT,
+  type TimeWorkoutPhase,
+  type TimeWorkoutProgram,
+} from './program';
 import {
   PHASE_ADJUST_SECONDS,
   ProgramScorer,
@@ -12,7 +16,7 @@ import {
   scoreSample,
 } from './program-score';
 
-const steady: WorkoutPhase = {
+const steady: TimeWorkoutPhase = {
   id: 'steady',
   title: 'Steady',
   kind: 'warmup',
@@ -22,10 +26,11 @@ const steady: WorkoutPhase = {
   focus: '',
 };
 
-const fixture: WorkoutProgram = {
+const fixture: TimeWorkoutProgram = {
   id: 'fixture',
   name: 'Fixture',
   description: '',
+  metric: 'time',
   phases: [steady],
 };
 
