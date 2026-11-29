@@ -10,7 +10,7 @@ import {
   programTargetResistance,
   shortestLoopDelta,
 } from './grade';
-import { CADENCE_HIIT } from './program';
+import { CADENCE_HIIT, NEON_FLOW } from './program';
 
 const EPSILON = 1e-12;
 
@@ -46,6 +46,13 @@ test('program phases use the planned resistance band midpoint', () => {
   CADENCE_HIIT.phases.forEach((phase, index) => {
     close(gradeForPhase(phase), expected[index]);
   });
+});
+
+test('distance phases use their exact resistance level for grade', () => {
+  for (const phase of NEON_FLOW.phases) {
+    close(programTargetResistance(phase), phase.resistance);
+    close(gradeForPhase(phase), gradeFromResistance(phase.resistance));
+  }
 });
 
 test('loop deltas take the short way around the seam', () => {

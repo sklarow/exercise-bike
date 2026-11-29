@@ -1,15 +1,20 @@
 /**
- * Workout programs: time-based phases that suggest a cadence range and a
- * resistance/effort target. Pure data and helpers — the player lives in the
- * web app.
+ * Workout programs. Time programs use timed phases with cadence and effort
+ * targets. Distance programs use segments with exact resistance targets and
+ * no cadence/focus suggestions. Pure data and helpers — the player lives in
+ * the web app.
  */
 
 export type PhaseKind = 'warmup' | 'interval' | 'recovery' | 'cooldown';
+export type ProgramMetric = 'time' | 'distance';
 
-export interface WorkoutPhase {
+interface WorkoutPhaseBase {
   id: string;
   title: string;
   kind: PhaseKind;
+}
+
+export interface TimeWorkoutPhase extends WorkoutPhaseBase {
   durationSec: number;
   /** Target cadence range in rpm. */
   rpm: [number, number];
@@ -20,18 +25,38 @@ export interface WorkoutPhase {
   focus: string;
 }
 
-export interface WorkoutProgram {
+export interface DistanceWorkoutPhase extends WorkoutPhaseBase {
+  distanceM: number;
+  /** Exact resistance level required to advance this segment. */
+  resistance: number;
+}
+
+export type WorkoutPhase = TimeWorkoutPhase | DistanceWorkoutPhase;
+
+interface WorkoutProgramBase {
   id: string;
   name: string;
   description: string;
-  phases: WorkoutPhase[];
 }
 
-export const CADENCE_HIIT: WorkoutProgram = {
+export interface TimeWorkoutProgram extends WorkoutProgramBase {
+  metric: 'time';
+  phases: TimeWorkoutPhase[];
+}
+
+export interface DistanceWorkoutProgram extends WorkoutProgramBase {
+  metric: 'distance';
+  phases: DistanceWorkoutPhase[];
+}
+
+export type WorkoutProgram = TimeWorkoutProgram | DistanceWorkoutProgram;
+
+export const CADENCE_HIIT: TimeWorkoutProgram = {
   id: 'cadence-hiit-10',
   name: 'Cadence HIIT',
   description:
     '10-minute alternating cadence HIIT: four high-intensity intervals with a quick warm-up and cool-down.',
+  metric: 'time',
   phases: [
     {
       id: 'warmup',
@@ -118,39 +143,132 @@ export const CADENCE_HIIT: WorkoutProgram = {
   ],
 };
 
-export const PROGRAMS: WorkoutProgram[] = [CADENCE_HIIT];
+/**
+ * A 2.5 km distance time trial. Distance only advances while the reported
+ * resistance exactly matches the segment. No cadence or focus suggestions.
+ */
+export const NEON_FLOW: DistanceWorkoutProgram = {
+  id: 'neon-flow-25',
+  name: 'Neon Flow',
+  description:
+    'A 2.5 km arcade time trial. Hold each exact resistance target to keep the distance moving, and race your own clock.',
+  metric: 'distance',
+  phases: [
+    {
+      id: 'segment-warmup',
+      title: 'Warm-Up',
+      kind: 'warmup',
+      distanceM: 400,
+      resistance: 30,
+    },
+    {
+      id: 'segment-rolling',
+      title: 'Rolling',
+      kind: 'recovery',
+      distanceM: 300,
+      resistance: 35,
+    },
+    {
+      id: 'segment-climb-1',
+      title: 'First Climb',
+      kind: 'interval',
+      distanceM: 800,
+      resistance: 45,
+    },
+    {
+      id: 'segment-recover',
+      title: 'Recover',
+      kind: 'recovery',
+      distanceM: 200,
+      resistance: 30,
+    },
+    {
+      id: 'segment-power',
+      title: 'Power Push',
+      kind: 'interval',
+      distanceM: 300,
+      resistance: 50,
+    },
+    {
+      id: 'segment-cruise',
+      title: 'Cruise',
+      kind: 'recovery',
+      distanceM: 300,
+      resistance: 35,
+    },
+    {
+      id: 'segment-cooldown',
+      title: 'Cool-Down',
+      kind: 'cooldown',
+      distanceM: 200,
+      resistance: 20,
+    },
+  ],
+};
 
-export function programDuration(program: WorkoutProgram): number {
+export const PROGRAMS: WorkoutProgram[] = [CADENCE_HIIT, NEON_FLOW];
+
+export function isDistanceProgram(
+  program: WorkoutProgram,
+): program is DistanceWorkoutProgram {
+  return program.metric === 'distance';
+}
+
+export function isDistancePhase(
+  phase: WorkoutPhase,
+): phase is DistanceWorkoutPhase {
+  return 'distanceM' in phase;
+}
+
+/** A phase's native amount: seconds for time phases, metres for distance. */
+export function phaseLength(phase: WorkoutPhase): number {
+  return isDistancePhase(phase) ? phase.distanceM : phase.durationSec;
+}
+
+export function programDuration(program: TimeWorkoutProgram): number {
   return program.phases.reduce((total, phase) => total + phase.durationSec, 0);
 }
 
-export interface PhasePosition {
+export function programDistance(program: DistanceWorkoutProgram): number {
+  return program.phases.reduce((total, phase) => total + phase.distanceM, 0);
+}
+
+/** Program total in its native unit. */
+export function programLength(program: WorkoutProgram): number {
+  return isDistanceProgram(program)
+    ? programDistance(program)
+    : programDuration(program);
+}
+
+export interface PhasePosition<P extends WorkoutPhase = WorkoutPhase> {
   index: number;
-  phase: WorkoutPhase;
+  phase: P;
   phaseElapsed: number;
   phaseRemaining: number;
   totalRemaining: number;
 }
 
-/** Position within the program for an active elapsed time; null once finished. */
-export function phaseAt(program: WorkoutProgram, elapsedSec: number): PhasePosition | null {
-  if (!Number.isFinite(elapsedSec) || elapsedSec < 0) return null;
-
-  const total = programDuration(program);
-  if (elapsedSec >= total) return null;
+function positionAt<P extends WorkoutPhase>(
+  phases: P[],
+  progress: number,
+  total: number,
+  amount: (phase: P) => number,
+): PhasePosition<P> | null {
+  if (!Number.isFinite(progress) || progress < 0) return null;
+  if (progress >= total) return null;
 
   let start = 0;
-  for (let index = 0; index < program.phases.length; index += 1) {
-    const phase = program.phases[index];
-    const end = start + phase.durationSec;
-    if (elapsedSec < end) {
-      const phaseElapsed = elapsedSec - start;
+  for (let index = 0; index < phases.length; index += 1) {
+    const phase = phases[index];
+    const end = start + amount(phase);
+    if (progress < end) {
+      const phaseElapsed = progress - start;
       return {
         index,
         phase,
         phaseElapsed,
-        phaseRemaining: phase.durationSec - phaseElapsed,
-        totalRemaining: total - elapsedSec,
+        phaseRemaining: amount(phase) - phaseElapsed,
+        totalRemaining: total - progress,
       };
     }
     start = end;
@@ -159,11 +277,37 @@ export function phaseAt(program: WorkoutProgram, elapsedSec: number): PhasePosit
   return null;
 }
 
+/** Position within a time program; null once finished. */
+export function phaseAt(
+  program: TimeWorkoutProgram,
+  elapsedSec: number,
+): PhasePosition<TimeWorkoutPhase> | null {
+  return positionAt(
+    program.phases,
+    elapsedSec,
+    programDuration(program),
+    (phase) => phase.durationSec,
+  );
+}
+
+/** Position within a distance program; null once finished. */
+export function phaseAtDistance(
+  program: DistanceWorkoutProgram,
+  distanceM: number,
+): PhasePosition<DistanceWorkoutPhase> | null {
+  return positionAt(
+    program.phases,
+    distanceM,
+    programDistance(program),
+    (phase) => phase.distanceM,
+  );
+}
+
 /**
- * Resistance target in the bike's 0–100 scale (effort ×10). A point effort
- * (e.g. 8/10) gets a ±5 band so the guidance has a target window.
+ * Resistance target range for timed phases in the bike's 0–100 scale
+ * (effort ×10). A point effort (e.g. 8/10) gets a ±5 guidance window.
  */
-export function resistanceBand(phase: WorkoutPhase): [number, number] {
+export function resistanceBand(phase: TimeWorkoutPhase): [number, number] {
   const low = phase.effort[0] * 10;
   const high = phase.effort[1] * 10;
   if (low === high) {
@@ -172,8 +316,27 @@ export function resistanceBand(phase: WorkoutPhase): [number, number] {
   return [low, high];
 }
 
-/** Cadence band for the UI; an open max extends to the scale's end. */
-export function rpmBand(phase: WorkoutPhase, scaleMax = 130): [number, number] {
+/** Human-readable target: a timed band or one exact distance-program value. */
+export function formatResistanceTarget(phase: WorkoutPhase): string {
+  if (isDistancePhase(phase)) return String(phase.resistance);
+  const [low, high] = resistanceBand(phase);
+  return low === high ? String(low) : `${low}–${high}`;
+}
+
+/** Strict gate for distance programs; the displayed rounded level must match. */
+export function exactResistanceOnTarget(
+  phase: DistanceWorkoutPhase,
+  resistance: number | undefined,
+): boolean {
+  return (
+    resistance !== undefined &&
+    Number.isFinite(resistance) &&
+    Math.round(resistance) === phase.resistance
+  );
+}
+
+/** Cadence band for timed phases; an open max extends to the scale's end. */
+export function rpmBand(phase: TimeWorkoutPhase, scaleMax = 130): [number, number] {
   return [phase.rpm[0], phase.rpmOpenMax ? scaleMax : phase.rpm[1]];
 }
 
@@ -186,11 +349,11 @@ export function compareRange(value: number, min: number, max: number, openMax = 
   return 'on';
 }
 
-export function formatEffort(phase: WorkoutPhase): string {
+export function formatEffort(phase: TimeWorkoutPhase): string {
   const [min, max] = phase.effort;
   return min === max ? `${min}/10` : `${min}–${max}/10`;
 }
 
-export function formatRpm(phase: WorkoutPhase): string {
+export function formatRpm(phase: TimeWorkoutPhase): string {
   return `${phase.rpm[0]}–${phase.rpm[1]}${phase.rpmOpenMax ? '+' : ''} rpm`;
 }

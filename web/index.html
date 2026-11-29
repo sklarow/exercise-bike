@@ -207,7 +207,7 @@
       <section class="programs-view" id="programs-view" hidden>
         <div class="programs-intro">
           <h2 class="programs-title">Programs</h2>
-          <p class="programs-sub">Structured workouts that suggest cadence and resistance. Your knob stays in charge.</p>
+          <p class="programs-sub">Structured workouts with cadence or resistance targets. Your knob stays in charge.</p>
         </div>
 
         <section class="card program-active" id="program-active" hidden aria-label="Active program">
@@ -262,48 +262,22 @@
           </div>
         </section>
 
-        <div class="program-grid">
-          <article class="program-tile" aria-labelledby="program-card-title">
-            <h2 class="program-tile-title" id="program-card-title">
-              <span class="program-tile-time" id="program-time">10:00</span>
-              <span class="program-tile-name">Cadence HIIT</span>
-            </h2>
-            <div class="program-meta" id="program-meta" aria-label="Program summary"></div>
-            <button class="program-button primary program-start-button" id="program-start" type="button">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                <path d="M8 5v14l11-7z" fill="currentColor" />
-              </svg>
-              Start program
-            </button>
-            <button
-              class="program-more"
-              id="program-more"
-              type="button"
-              aria-haspopup="dialog"
-              aria-controls="program-modal"
-            >
-              <span>Show more info</span>
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                <path d="M9.4 6.6 14.8 12l-5.4 5.4 1.4 1.4 6.8-6.8-6.8-6.8z" fill="currentColor" />
-              </svg>
-            </button>
-          </article>
-        </div>
+        <div class="program-grid" id="program-grid"></div>
 
       </section>
 
       <div class="ride-phase-top" id="ride-phase-top" hidden>
         <p class="ride-phase-name" id="ride-phase-name"></p>
         <p class="ride-phase-targets" id="ride-phase-targets">
-          <span class="ride-phase-target-label">Cadence:</span>
+          <span class="ride-phase-target-label" id="ride-phase-cadence-label">Cadence:</span>
           <span class="ride-phase-target-value" id="ride-phase-cadence-range"></span>
-          <span class="ride-phase-target-unit">rpm</span>
-          <span class="ride-phase-target-divider" aria-hidden="true">|</span>
+          <span class="ride-phase-target-unit" id="ride-phase-cadence-unit">rpm</span>
+          <span class="ride-phase-target-divider" id="ride-phase-target-divider" aria-hidden="true">|</span>
           <span class="ride-phase-target-label">Resistance:</span>
           <span class="ride-phase-target-value" id="ride-phase-resistance-range"></span>
         </p>
         <p class="ride-phase-countdown" id="ride-phase-countdown"></p>
-        <p class="ride-phase-tip" aria-hidden="true">Adjust your cadence and resistance</p>
+        <p class="ride-phase-tip" id="ride-phase-tip" aria-hidden="true">Adjust your cadence and resistance</p>
         <p class="ride-phase-note" id="ride-phase-note" hidden>Start pedaling to begin</p>
       </div>
 
@@ -390,6 +364,10 @@
             <article class="ride-metric ride-metric-primary" id="ride-time-tile">
               <h3 class="ride-metric-label" id="ride-time-label">Elapsed</h3>
               <p class="ride-metric-value"><span id="ride-time-value">—</span></p>
+              <p class="ride-avg ride-race-time" id="ride-race-time" hidden>
+                <span class="ride-avg-label">RACE</span>
+                <span class="ride-avg-value" id="ride-race-time-value">0:00</span>
+              </p>
             </article>
           </div>
 
@@ -432,7 +410,7 @@
         <div class="program-modal-head">
           <div>
             <h2 class="program-modal-title" id="program-modal-title">Cadence HIIT</h2>
-            <p class="program-modal-sub">10 min · 4 intervals · 9 phases</p>
+            <p class="program-modal-sub" id="program-modal-sub">10 min · 4 intervals · 9 phases</p>
           </div>
           <button
             class="program-modal-close"
@@ -446,7 +424,7 @@
           </button>
         </div>
         <div class="program-modal-body">
-          <p class="program-card-desc">
+          <p class="program-card-desc" id="program-modal-desc">
             10-minute alternating cadence HIIT: four high-intensity intervals with a quick warm-up and cool-down.
           </p>
           <div class="program-timeline" id="program-timeline" role="group" aria-label="Phase timeline"></div>
@@ -491,7 +469,11 @@
       <div class="program-overlay-card program-finish-card">
         <p class="program-overlay-kicker">Program complete</p>
         <h2 class="program-finish-title" id="program-finish-title">Cadence HIIT</h2>
-        <div class="finish-score">
+        <div class="finish-time" id="finish-time" hidden>
+          <p class="finish-time-label">Finish time</p>
+          <p class="finish-time-value" id="finish-time-value">0:00</p>
+        </div>
+        <div class="finish-score" id="finish-score-panel">
           <div class="finish-score-dial">
             <svg class="finish-score-svg" viewBox="0 0 120 120" aria-hidden="true">
               <circle class="finish-score-track" cx="60" cy="60" r="54" pathLength="100" />
@@ -512,7 +494,7 @@
           </div>
           <p class="finish-grade" id="finish-grade">—</p>
         </div>
-        <div class="finish-breakdown">
+        <div class="finish-breakdown" id="finish-breakdown">
           <div class="finish-metric">
             <div class="finish-metric-head">
               <span>Cadence on target</span>
