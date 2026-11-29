@@ -152,6 +152,7 @@ export interface Elements {
   rideHrDot: HTMLElement;
   rideTimeLabel: HTMLElement;
   rideTimeValue: HTMLElement;
+  rideTimeUnit: HTMLElement;
   rideRaceTime: HTMLElement;
   rideRaceTimeValue: HTMLElement;
   programPause: HTMLButtonElement;
@@ -290,6 +291,7 @@ export function getElements(): Elements {
     rideHrDot: byId('ride-hr-dot'),
     rideTimeLabel: byId('ride-time-label'),
     rideTimeValue: byId('ride-time-value'),
+    rideTimeUnit: byId('ride-time-unit'),
     rideRaceTime: byId('ride-race-time'),
     rideRaceTimeValue: byId('ride-race-time-value'),
     programPause: byId<HTMLButtonElement>('program-pause'),
@@ -342,16 +344,38 @@ function compactDistance(meters: number): string {
   return `${Math.round(safe)} m`;
 }
 
+/** Program distance is the only distance shown while a distance program is active. */
+function displayedDistance(state: ViewState): number | undefined {
+  const program = state.program;
+  if (program && program.status !== 'idle' && isDistanceProgram(program.program)) {
+    return program.progress;
+  }
+  return state.bike?.totalDistance;
+}
+
 function programLengthLabel(program: WorkoutProgram): string {
   return isDistanceProgram(program)
     ? compactDistance(programLength(program))
     : formatDuration(programLength(program));
 }
 
+function formatProgramAmount(
+  program: WorkoutProgram,
+  value: number,
+): { value: string; unit?: string } {
+  const safe = Math.ceil(Math.max(0, value));
+  if (!isDistanceProgram(program)) {
+    return { value: formatDuration(safe) };
+  }
+  if (safe >= 1000) {
+    return { value: String(Number((safe / 1000).toFixed(2))), unit: 'km' };
+  }
+  return { value: String(safe), unit: 'm' };
+}
+
 function formatProgramValue(program: WorkoutProgram, value: number): string {
-  return isDistanceProgram(program)
-    ? compactDistance(Math.ceil(Math.max(0, value)))
-    : formatDuration(Math.max(0, Math.ceil(value)));
+  const amount = formatProgramAmount(program, value);
+  return amount.unit ? `${amount.value} ${amount.unit}` : amount.value;
 }
 
 function formatProgramRange(
@@ -675,7 +699,7 @@ function blockedNote(programView: ProgramView): string {
   ) {
     return '';
   }
-  return `Set resistance to ${programView.requiredResistance} to keep moving`;
+  return `Set resistance to ${programView.requiredResistance} to count distance`;
 }
 
 function programStateNote(programView: ProgramView): string {
@@ -791,6 +815,15 @@ interface RideTarget {
   above: string;
 }
 
+function setRideTimeAmount(
+  els: Elements,
+  amount: { value: string; unit?: string },
+): void {
+  setValue(els.rideTimeValue, amount.value);
+  els.rideTimeUnit.textContent = amount.unit ?? '';
+  els.rideTimeUnit.hidden = amount.unit === undefined;
+}
+
 function setRideFeedback(
   valueEl: HTMLElement,
   feedbackEl: HTMLElement,
@@ -901,7 +934,7 @@ function renderRideDashboard(
     els.ridePhaseNote.textContent = waiting
       ? 'Start pedaling to begin'
       : blocked && programView?.requiredResistance !== undefined
-        ? `Set resistance to ${programView.requiredResistance} to keep moving`
+        ? `Set resistance to ${programView.requiredResistance} to count distance`
         : '';
   }
 
@@ -969,17 +1002,22 @@ function renderRideDashboard(
 
   if (active && position && program) {
     els.rideTimeLabel.textContent = distanceProgram ? 'Distance left' : 'Program left';
-    setValue(els.rideTimeValue, formatProgramValue(program, position.totalRemaining));
+    setRideTimeAmount(els, formatProgramAmount(program, position.totalRemaining));
   } else if (adjusting && programView && program) {
     els.rideTimeLabel.textContent = distanceProgram ? 'Distance left' : 'Program left';
-    setValue(els.rideTimeValue, programLengthLabel(program));
+    setRideTimeAmount(els, formatProgramAmount(program, programLength(program)));
   } else if (status === 'finished') {
     els.rideTimeLabel.textContent = 'Complete';
-    setValue(els.rideTimeValue, distanceProgram ? '0 m' : '0:00');
+    setRideTimeAmount(
+      els,
+      program ? formatProgramAmount(program, 0) : { value: '—' },
+    );
   } else {
     els.rideTimeLabel.textContent = 'Elapsed';
     const elapsed = state.bike?.elapsedTime;
-    setValue(els.rideTimeValue, elapsed === undefined ? '—' : formatDuration(elapsed));
+    setRideTimeAmount(els, {
+      value: elapsed === undefined ? '—' : formatDuration(elapsed),
+    });
   }
 
   els.rideRaceTime.hidden = !(
@@ -1137,7 +1175,7 @@ export function render(els: Elements, state: ViewState): void {
 
   setValue(els.elapsed, bike?.elapsedTime === undefined ? '—' : formatDuration(bike.elapsedTime));
 
-  const distance = formatDistance(bike?.totalDistance);
+  const distance = formatDistance(displayedDistance(state));
   setValue(els.distance, distance.value);
   els.distanceUnit.textContent = distance.unit;
 

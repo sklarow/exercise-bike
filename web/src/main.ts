@@ -326,7 +326,7 @@ function handleProgramChange(program: ProgramView | null): void {
       if (lastProgramStatus !== 'finished') {
         // Freeze the finish fields; the rider may keep rolling behind the overlay.
         const finish = {
-          distance: view.bike?.totalDistance,
+          distance: program.total,
           energy: view.bike?.totalEnergy,
           seconds: program.elapsed,
         };
