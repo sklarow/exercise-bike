@@ -8,8 +8,10 @@ import {
   maxHeartRate,
 } from '../../src/hr-zones';
 import {
+  DISTANCE_FREE_WINDOW_M,
   PROGRAMS,
   compareRange,
+  distanceResistanceBand,
   formatEffort,
   formatResistanceTarget,
   formatRpm,
@@ -133,6 +135,7 @@ export interface Elements {
   ridePhaseCadenceRange: HTMLElement;
   ridePhaseCadenceUnit: HTMLElement;
   ridePhaseTargetDivider: HTMLElement;
+  ridePhaseResistanceLabel: HTMLElement;
   ridePhaseResistanceRange: HTMLElement;
   ridePhaseCountdown: HTMLElement;
   ridePhaseTip: HTMLElement;
@@ -272,6 +275,7 @@ export function getElements(): Elements {
     ridePhaseCadenceRange: byId('ride-phase-cadence-range'),
     ridePhaseCadenceUnit: byId('ride-phase-cadence-unit'),
     ridePhaseTargetDivider: byId('ride-phase-target-divider'),
+    ridePhaseResistanceLabel: byId('ride-phase-resistance-label'),
     ridePhaseResistanceRange: byId('ride-phase-resistance-range'),
     ridePhaseCountdown: byId('ride-phase-countdown'),
     ridePhaseTip: byId('ride-phase-tip'),
@@ -392,7 +396,7 @@ function formatProgramRange(
 
 function programResistanceBounds(phase: WorkoutPhase): [number, number] {
   return isDistancePhase(phase)
-    ? [phase.resistance, phase.resistance]
+    ? distanceResistanceBand(phase)
     : resistanceBand(phase);
 }
 
@@ -539,7 +543,7 @@ function showPhaseDetail(els: Elements, index: number): void {
 
   const [resistanceLow, resistanceHigh] = programResistanceBounds(entry.phase);
   if (isDistancePhase(entry.phase)) {
-    els.programPhaseDetailTargets.textContent = `Resistance ${formatResistanceTarget(entry.phase)} exact`;
+    els.programPhaseDetailTargets.textContent = `Resistance ${formatResistanceTarget(entry.phase)}`;
     els.programPhaseDetailFocus.hidden = true;
     els.programPhaseDetailFocus.textContent = '';
   } else {
@@ -607,7 +611,7 @@ function buildProgramTimelineAndPlan(els: Elements, program: WorkoutProgram): vo
     segment.style.flexGrow = String(phaseLength(phase));
     segment.setAttribute('aria-pressed', 'false');
     const ariaDetail = isDistancePhase(phase)
-      ? `resistance ${phase.resistance} exact`
+      ? `resistance ${phase.resistance}`
       : `${formatRpm(phase)}, effort ${formatEffort(phase)}`;
     segment.setAttribute('aria-label', `${phase.title}, ${range}, ${ariaDetail}`);
     segment.title = `${phase.title} · ${range} · ${ariaDetail}`;
@@ -702,8 +706,25 @@ function blockedNote(programView: ProgramView): string {
   return `Set resistance to ${programView.requiredResistance} to count distance`;
 }
 
+function freeTransitionNote(programView: ProgramView): string {
+  const next = programView.next;
+  if (
+    !programView.freeTransition ||
+    !next ||
+    !isDistancePhase(next) ||
+    programView.nextResistance === undefined
+  ) {
+    return '';
+  }
+  return `Free ${DISTANCE_FREE_WINDOW_M} m — adjust to ${programView.nextResistance} for ${next.title}`;
+}
+
 function programStateNote(programView: ProgramView): string {
-  return pauseNote(programView) || blockedNote(programView);
+  return (
+    pauseNote(programView) ||
+    freeTransitionNote(programView) ||
+    blockedNote(programView)
+  );
 }
 
 function nextLabel(programView: ProgramView): string {
@@ -770,7 +791,7 @@ function fillProgramsSummary(els: Elements, programView: ProgramView): void {
       ? `Next up: ${phase.title} · resistance ${formatResistanceTarget(phase)}`
       : `Next up: ${phase.title} · ${formatRpm(phase)}`;
     els.programsTargetsText.textContent = isDistancePhase(phase)
-      ? `Resistance ${formatResistanceTarget(phase)} exact`
+      ? `Resistance ${formatResistanceTarget(phase)}`
       : `${phase.title} · cadence ${formatRpm(phase)} · resistance ${resistanceLow}–${resistanceHigh}`;
     els.programsPause.disabled = true;
     els.programsPause.dataset.state = 'running';
@@ -785,6 +806,12 @@ function fillProgramsSummary(els: Elements, programView: ProgramView): void {
 
   const phase = position.phase;
   const [resistanceLow, resistanceHigh] = programResistanceBounds(phase);
+  const freeNext =
+    programView.freeTransition &&
+    programView.next &&
+    isDistancePhase(programView.next)
+      ? programView.next
+      : null;
   const kindLabel = PHASE_KIND_LABELS[phase.kind];
 
   els.programsKind.hidden = kindLabel === phase.title;
@@ -796,7 +823,9 @@ function fillProgramsSummary(els: Elements, programView: ProgramView): void {
   els.programsStateNote.textContent = programStateNote(programView);
   els.programsNext.textContent = nextLabel(programView);
   els.programsTargetsText.textContent = isDistancePhase(phase)
-    ? `Resistance ${formatResistanceTarget(phase)} exact`
+    ? freeNext
+      ? `Free ${DISTANCE_FREE_WINDOW_M} m · next resistance ${freeNext.resistance} for ${freeNext.title}`
+      : `Resistance ${formatResistanceTarget(phase)}`
     : `Target ${formatRpm(phase)} · effort ${formatEffort(phase)} · resistance ${resistanceLow}–${resistanceHigh}`;
 
   const paused = programView.status === 'auto-paused' || programView.status === 'manual-paused';
@@ -864,6 +893,13 @@ function renderRideDashboard(
   const adjusting = active && status === 'arming';
   const phase = position?.phase ?? (adjusting ? programView?.program.phases[0] : undefined);
   const paused = status === 'auto-paused' || status === 'manual-paused';
+  const freeNextPhase =
+    active &&
+    programView?.freeTransition === true &&
+    programView.next !== null &&
+    isDistancePhase(programView.next)
+      ? programView.next
+      : null;
   const cueWindow = distanceProgram ? 50 : 10;
 
   const showTopPhase = active && status !== 'finished' && phase !== undefined;
@@ -902,13 +938,22 @@ function renderRideDashboard(
     els.ridePhaseCadenceUnit.hidden = distancePhase;
     els.ridePhaseTargetDivider.hidden = distancePhase;
     if (distancePhase) {
-      els.ridePhaseResistanceRange.textContent = formatResistanceTarget(phase);
+      const next = freeNextPhase;
+      els.ridePhaseResistanceLabel.textContent = next
+        ? 'Next resistance:'
+        : 'Resistance:';
+      els.ridePhaseResistanceRange.textContent = formatResistanceTarget(
+        next ?? phase,
+      );
       els.ridePhaseTargets.setAttribute(
         'aria-label',
-        `Resistance ${targetLow} exact`,
+        next
+          ? `Free ${DISTANCE_FREE_WINDOW_M} metres. Next resistance ${formatResistanceTarget(next)} for ${next.title}`
+          : `Resistance ${formatResistanceTarget(phase)}`,
       );
     } else {
       const cadenceRange = `${phase.rpm[0]}–${phase.rpm[1]}${phase.rpmOpenMax ? '+' : ''}`;
+      els.ridePhaseResistanceLabel.textContent = 'Resistance:';
       els.ridePhaseCadenceRange.textContent = cadenceRange;
       els.ridePhaseResistanceRange.textContent = `${targetLow}–${targetHigh}`;
       els.ridePhaseTargets.setAttribute(
@@ -930,12 +975,15 @@ function renderRideDashboard(
       programView?.resistanceBlocked === true &&
       programView.requiredResistance !== undefined;
     const waiting = adjusting && programView?.waitingForActivity;
-    els.ridePhaseNote.hidden = !waiting && !blocked;
+    const free = freeNextPhase !== null;
+    els.ridePhaseNote.hidden = !waiting && !blocked && !free;
     els.ridePhaseNote.textContent = waiting
       ? 'Start pedaling to begin'
-      : blocked && programView?.requiredResistance !== undefined
-        ? `Set resistance to ${programView.requiredResistance} to count distance`
-        : '';
+      : free
+        ? `Free ${DISTANCE_FREE_WINDOW_M} m — adjust to ${freeNextPhase.resistance} for ${freeNextPhase.title}`
+        : blocked && programView?.requiredResistance !== undefined
+          ? `Set resistance to ${programView.requiredResistance} to count distance`
+          : '';
   }
 
   const showProgramControls = active && status !== 'finished';
@@ -951,8 +999,9 @@ function renderRideDashboard(
 
   const cadence = state.bike?.instantaneousCadence;
   const resistance = state.bike?.resistanceLevel;
-  const [resistanceLow, resistanceHigh] = phase
-    ? programResistanceBounds(phase)
+  const feedbackPhase = freeNextPhase ?? phase;
+  const [resistanceLow, resistanceHigh] = feedbackPhase
+    ? programResistanceBounds(feedbackPhase)
     : [0, 0];
   const feedbackResistance =
     distanceProgram && resistance !== undefined ? Math.round(resistance) : resistance;
@@ -979,7 +1028,7 @@ function renderRideDashboard(
     els.rideResistanceValue,
     els.rideResistanceFeedback,
     feedbackResistance,
-    active && phase
+    active && feedbackPhase
       ? { min: resistanceLow, max: resistanceHigh, below: '↑ Knob up', above: '↓ Knob down' }
       : null,
   );

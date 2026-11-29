@@ -1,8 +1,8 @@
 /**
  * Workout programs. Time programs use timed phases with cadence and effort
- * targets. Distance programs use segments with exact resistance targets and
- * no cadence/focus suggestions. Pure data and helpers — the player lives in
- * the web app.
+ * targets. Distance programs use segments with displayed resistance targets
+ * (with a one-level tolerance) and no cadence/focus suggestions. Pure data and
+ * helpers — the player lives in the web app.
  */
 
 export type PhaseKind = 'warmup' | 'interval' | 'recovery' | 'cooldown';
@@ -27,7 +27,7 @@ export interface TimeWorkoutPhase extends WorkoutPhaseBase {
 
 export interface DistanceWorkoutPhase extends WorkoutPhaseBase {
   distanceM: number;
-  /** Exact resistance level required to advance this segment. */
+  /** Displayed resistance target; the reported level may be ±1. */
   resistance: number;
 }
 
@@ -144,29 +144,23 @@ export const CADENCE_HIIT: TimeWorkoutProgram = {
 };
 
 /**
- * A 2.5 km distance time trial. Distance only advances while the reported
- * resistance exactly matches the segment. No cadence or focus suggestions.
+ * A 3 km distance time trial. Distance advances while the reported resistance
+ * is within ±1 of the segment target; the final 200 m before a new segment is
+ * free for adjusting. No cadence or focus suggestions.
  */
 export const NEON_FLOW: DistanceWorkoutProgram = {
-  id: 'neon-flow-25',
+  id: 'neon-flow-30',
   name: 'Neon Flow',
   description:
-    'A 2.5 km arcade time trial. Hold each exact resistance target to keep the distance moving, and race your own clock.',
+    'A 3 km arcade time trial. Hold each resistance target to keep the distance moving; the last 200 m before a new segment is free for adjusting.',
   metric: 'distance',
   phases: [
     {
       id: 'segment-warmup',
       title: 'Warm-Up',
       kind: 'warmup',
-      distanceM: 400,
+      distanceM: 750,
       resistance: 30,
-    },
-    {
-      id: 'segment-rolling',
-      title: 'Rolling',
-      kind: 'recovery',
-      distanceM: 300,
-      resistance: 35,
     },
     {
       id: 'segment-climb-1',
@@ -176,31 +170,17 @@ export const NEON_FLOW: DistanceWorkoutProgram = {
       resistance: 45,
     },
     {
-      id: 'segment-recover',
-      title: 'Recover',
-      kind: 'recovery',
-      distanceM: 200,
-      resistance: 30,
-    },
-    {
       id: 'segment-power',
       title: 'Power Push',
       kind: 'interval',
-      distanceM: 300,
+      distanceM: 750,
       resistance: 50,
-    },
-    {
-      id: 'segment-cruise',
-      title: 'Cruise',
-      kind: 'recovery',
-      distanceM: 300,
-      resistance: 35,
     },
     {
       id: 'segment-cooldown',
       title: 'Cool-Down',
       kind: 'cooldown',
-      distanceM: 200,
+      distanceM: 700,
       resistance: 20,
     },
   ],
@@ -316,23 +296,37 @@ export function resistanceBand(phase: TimeWorkoutPhase): [number, number] {
   return [low, high];
 }
 
-/** Human-readable target: a timed band or one exact distance-program value. */
+/** Human-readable target: a timed band or one displayed distance-program value. */
 export function formatResistanceTarget(phase: WorkoutPhase): string {
   if (isDistancePhase(phase)) return String(phase.resistance);
   const [low, high] = resistanceBand(phase);
   return low === high ? String(low) : `${low}–${high}`;
 }
 
-/** Strict gate for distance programs; the displayed rounded level must match. */
-export function exactResistanceOnTarget(
+/** The real knob reports ±1 around its physical setting. */
+export const DISTANCE_RESISTANCE_TOLERANCE = 1;
+
+/** The final stretch before a new segment is unlocked so the rider can adjust. */
+export const DISTANCE_FREE_WINDOW_M = 200;
+
+/** Two-sided tolerance around a distance segment's displayed target. */
+export function distanceResistanceBand(
+  phase: DistanceWorkoutPhase,
+): [number, number] {
+  return [
+    Math.max(0, phase.resistance - DISTANCE_RESISTANCE_TOLERANCE),
+    Math.min(100, phase.resistance + DISTANCE_RESISTANCE_TOLERANCE),
+  ];
+}
+
+/** Lock gate for distance programs; the rounded level may be ±1. */
+export function distanceResistanceOnTarget(
   phase: DistanceWorkoutPhase,
   resistance: number | undefined,
 ): boolean {
-  return (
-    resistance !== undefined &&
-    Number.isFinite(resistance) &&
-    Math.round(resistance) === phase.resistance
-  );
+  if (resistance === undefined || !Number.isFinite(resistance)) return false;
+  const [low, high] = distanceResistanceBand(phase);
+  return Math.round(resistance) >= low && Math.round(resistance) <= high;
 }
 
 /** Cadence band for timed phases; an open max extends to the scale's end. */
