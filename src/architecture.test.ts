@@ -203,3 +203,39 @@ test('web code never imports the Node BLE adapter', () => {
   }
   assert.deepEqual(violations, []);
 });
+
+test('CLI commands reach hardware through ports, not adapters', () => {
+  const violations: string[] = [];
+  const cliRoot = path.join(ROOT, 'src/cli');
+  const mainEntry = path.join(cliRoot, 'main.ts');
+  const adaptersRoot = `${ROOT.replaceAll(path.sep, '/')}/src/adapters/`;
+
+  for (const file of walk(cliRoot)) {
+    if (file === mainEntry) continue;
+    for (const specifier of importsOf(sourceFile(file))) {
+      const resolved = resolvedRelative(file, specifier);
+      if (
+        specifier === '@stoprocent/noble' ||
+        (resolved !== undefined && resolved.startsWith(adaptersRoot))
+      ) {
+        violations.push(`${path.relative(ROOT, file)}: imports ${specifier}`);
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
+test('noble imports stay inside the noble adapter', () => {
+  const violations: string[] = [];
+  const adapterRoot = `${ROOT.replaceAll(path.sep, '/')}/src/adapters/noble/`;
+
+  for (const file of walk(path.join(ROOT, 'src'))) {
+    if (file.replaceAll(path.sep, '/').startsWith(adapterRoot)) continue;
+    for (const specifier of importsOf(sourceFile(file))) {
+      if (specifier === '@stoprocent/noble') {
+        violations.push(`${path.relative(ROOT, file)}: imports ${specifier}`);
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
