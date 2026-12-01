@@ -36,6 +36,7 @@ import { createRoad } from './road';
 import { createSky } from './sky';
 import { createSpeedStreaks } from './streaks';
 import { createGround3D } from './terrain';
+import { resolveWaveSource, SunriseWaves } from './waves';
 
 const {
   trackLength: TRACK_LENGTH,
@@ -55,6 +56,7 @@ const {
   grade: GRADE_VIEW,
   bloom: BLOOM,
   heart: HEART,
+  sunriseWaves: WAVES,
 } = RIDE_RENDER_CONFIG;
 
 export interface RoadSceneOptions {
@@ -156,6 +158,8 @@ export function createRoad3D(
   composer.addPass(bloom);
 
   const motion = new RideMotion();
+  const sunriseWaves = new SunriseWaves(WAVES);
+  sky.material.uniforms.waveProgress.value = sunriseWaves.progress;
   motion.setReducedMotion(prefersReducedMotion());
   const stopWatchingMotion = watchReducedMotion((reduced) => {
     motion.setReducedMotion(reduced);
@@ -199,7 +203,12 @@ export function createRoad3D(
     const intensity = hasHeartRate
       ? heartRateIntensity(heartRate, maxHr)
       : 0;
-    const beatSource = hasHeartRate
+    const heartRateActive = hasHeartRate && heartRate > 0;
+    const waveSource = resolveWaveSource(
+      heartRateActive ? heartRate : undefined,
+      motion.cadence,
+    );
+    const beatSource = heartRateActive
       ? heartRate
       : Math.max(0, motion.cadence);
     heartPhase = (heartPhase + (Math.max(0, beatSource) / 60) * dt) % 1;
@@ -210,6 +219,7 @@ export function createRoad3D(
     bloom.strength = BLOOM.strength * (1 - amount + amount * beat);
 
     palette.update(dt, motion.cadence);
+    sunriseWaves.update(dt, waveSource, heartPhase);
 
     const z = motion.distance % TRACK_LENGTH;
     elevationWarp.grade.value = motion.grade;
@@ -270,6 +280,8 @@ export function createRoad3D(
     },
     reset() {
       hasHeartRate = false;
+      heartPhase = 0;
+      sunriseWaves.reset();
       palette.clearHeartRate();
       motion.reset();
     },
