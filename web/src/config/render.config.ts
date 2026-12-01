@@ -128,24 +128,6 @@ export const RIDE_RENDER_CONFIG = {
     radius: 0.4,
     threshold: 0.25,
   },
-  sunriseWaves: {
-    /** Seconds for one wave to travel from the horizon to its fade-out. */
-    travelSeconds: 1.35,
-    /** Maximum simultaneous waves; the sky shader uses this loop bound. */
-    maxWaves: 6,
-    /** Sky elevation the wave centre reaches at the end of its life. */
-    maxHeight: 0.5,
-    /** Gaussian half-thickness of the soft ribbon. */
-    bandWidth: 0.016,
-    /** Gaussian half-thickness of the bright crest. */
-    coreWidth: 0.005,
-    /** Additive strength of the soft ribbon and bright crest. */
-    bandStrength: 0.55,
-    coreStrength: 0.85,
-    /** Horizontal ripple across the sky dome. */
-    frequency: 9,
-    amplitude: 0.013,
-  },
   sky: {
     radius: 400,
     widthSegments: 24,
