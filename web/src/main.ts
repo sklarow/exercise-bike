@@ -40,6 +40,7 @@ import { Store } from './state/store';
 import { ThemeController } from './theme/controller';
 import { render } from './ui/index';
 import { getElements } from './ui/elements';
+import { resolveHeartRate } from './ui/heart-rate';
 import {
   initProfile,
   renderHint,
@@ -146,6 +147,8 @@ const heartRate = new HeartRateController(browserClock, {
         bpm: heartRate.bpm(),
       },
     });
+    // Keep the HUD/renderer alive when the strap is the only HR source.
+    feedRideScene();
   },
   onBattery: (level) => {
     const strap = view().strap;
@@ -192,6 +195,16 @@ const telemetry = new TelemetryController(
   },
   heartRate,
 );
+
+// Clear a stale strap preview even when no bike packets are arriving.
+browserClock.every(1_000, () => {
+  const strap = view().strap;
+  if (!strap || strap.connection !== 'connected') return;
+  const bpm = heartRate.bpm();
+  if (strap.bpm === bpm) return;
+  update({ strap: { ...strap, bpm } });
+  feedRideScene();
+});
 
 initProfile(els.metrics, profile, (maxHr) => update({ maxHeartRate: maxHr }));
 initProgramUI(els.programs);
@@ -321,13 +334,20 @@ function feedRideGrade(): void {
   rideScene?.setGrade(currentRideGrade());
 }
 
+function effectiveHeartRate(): number | undefined {
+  return resolveHeartRate(view()).bpm;
+}
+
 function feedRideScene(): void {
   rideScene?.setMotion(
     view().bike?.instantaneousSpeed ?? 0,
     view().bike?.instantaneousCadence ?? 0,
     view().bike?.totalDistance,
   );
-  rideScene?.setHeartRate(view().bike?.heartRate, maxHeartRate(profile.getAge()));
+  rideScene?.setHeartRate(
+    effectiveHeartRate(),
+    maxHeartRate(profile.getAge()),
+  );
   feedRideGrade();
 }
 

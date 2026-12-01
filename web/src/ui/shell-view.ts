@@ -177,7 +177,10 @@ export function setStrapButton(
   } else if (noContact) {
     note = 'No contact — wet the pads and adjust the strap.';
   } else if (connection === 'connected' && strap?.name) {
-    note = `${strap.name} connected.`;
+    note =
+      strap.bpm === undefined
+        ? `${strap.name} connected — waiting for a reading. Wear it with moist pads.`
+        : `${strap.name} connected.`;
   } else if (connection === 'disconnected' && strap?.saved) {
     note = 'Strap saved. Tap Reconnect strap.';
   }

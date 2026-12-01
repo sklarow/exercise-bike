@@ -13,6 +13,7 @@ import type { WorkoutSessionView as ProgramView } from '../../../src/services/wo
 import { heartRateColor } from '../theme/zone-colors';
 import { setValue } from './dom';
 import type { RideElements } from './elements';
+import { resolveHeartRate } from './heart-rate';
 import {
   displayedDistance,
   formatDistance,
@@ -241,16 +242,12 @@ export function renderRideDashboard(
       : null,
   );
 
-  const heartRate = state.bike?.heartRate;
+  const { bpm: heartRate, origin } = resolveHeartRate(state);
   const maxHr = state.maxHeartRate;
   if (heartRate === undefined || !Number.isFinite(heartRate)) {
     setValue(els.rideHrValue, '—');
     els.rideHrValue.style.color = '';
-    els.rideHrZone.textContent = state.simulated
-      ? 'No heart rate'
-      : state.strap?.connection === 'connected'
-        ? 'No heart rate · strap on'
-        : 'No heart rate · strap off';
+    els.rideHrZone.textContent = 'No heart rate';
     els.rideHrDot.style.background = 'var(--ink-muted)';
   } else {
     setValue(els.rideHrValue, integer(heartRate));
@@ -262,14 +259,12 @@ export function renderRideDashboard(
   }
 
   let source = '';
-  if (state.heartRateOrigin === 'strap') {
-    source = state.strap?.name ?? 'Chest strap';
-  } else if (state.heartRateOrigin === 'bike') {
-    source = 'Bike HR';
-  } else if (state.strap?.connection === 'connected') {
-    source = 'Strap connected · no reading';
-  } else if (state.strap?.error) {
-    source = 'Strap offline — open menu';
+  if (heartRate !== undefined) {
+    if (origin === 'strap') {
+      source = state.strap?.name ?? 'Chest strap';
+    } else if (origin === 'bike') {
+      source = 'Bike HR';
+    }
   }
   els.rideHrSource.textContent = source;
   els.rideHrSource.hidden = source === '';

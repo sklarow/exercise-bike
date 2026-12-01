@@ -217,7 +217,7 @@ For quick testing, append `?programSpeed=30` to scale the Initial Adjustment and
 
 The metrics view has an age setting. Max heart rate uses **MHR = 220 − age**, stored locally, and the five zones use the standard 50/60/70/80/90% bands. The age drives the zone readout, the ride-deck heart-rate tile, and the ride palette.
 
-The heart-rate source is the **Polar H9 chest strap**, paired separately from the bike with **Connect strap**. The app remembers the strap and later reconnects without the chooser. The strap can connect before, during, or after a ride; connecting or dropping it never resets ride stats. If the strap drops, loses contact, or goes quiet for 3 seconds, the bike session continues and HR clears or falls back to any bike-reported value. **Strap pairing help** in the menu covers wetting the pads, one-connection apps, and pairing a different strap or forgetting a saved one.
+The heart-rate source is the **Polar H9 chest strap**, paired separately from the bike with **Connect strap**. The app remembers the strap and later reconnects without the chooser. The strap can connect before, during, or after a ride; connecting or dropping it never resets ride stats. HR remains visible even when the bike is off or disconnected (ride metrics still need the bike). If the strap drops, loses contact, or goes quiet for 3 seconds, the bike session continues and HR clears or falls back to any bike-reported value. **Strap pairing help** in the menu covers wetting the pads, one-connection apps, and pairing a different strap or forgetting a saved one.
 
 ### Simulation mode
 
