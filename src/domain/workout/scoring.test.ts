@@ -5,7 +5,7 @@ import {
   CADENCE_HIIT,
   type TimeWorkoutPhase,
   type TimeWorkoutProgram,
-} from './program';
+} from './index';
 import {
   PHASE_ADJUST_SECONDS,
   ProgramScorer,
@@ -14,7 +14,7 @@ import {
   resistanceCredit,
   resistanceOnTarget,
   scoreSample,
-} from './program-score';
+} from './scoring';
 
 const steady: TimeWorkoutPhase = {
   id: 'steady',

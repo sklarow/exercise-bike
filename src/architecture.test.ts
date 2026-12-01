@@ -15,10 +15,9 @@ const SHARED_PURE_DIRS = [
   'src/services',
 ];
 
-const FORBIDDEN_SHARED_MODULES = new Set([
-  'three',
-  '@stoprocent/noble',
-]);
+const SHARED_PURE_PREFIXES = SHARED_PURE_DIRS.map(
+  (directory) => `${ROOT.replaceAll(path.sep, '/')}/${directory}/`,
+);
 
 const FORBIDDEN_SHARED_GLOBALS = new Set([
   'window',
@@ -119,12 +118,17 @@ test('shared pure layers stay platform-free', () => {
       const source = sourceFile(file);
       for (const specifier of importsOf(source)) {
         const resolved = resolvedRelative(file, specifier);
-        if (
-          FORBIDDEN_SHARED_MODULES.has(specifier) ||
-          isBareNodeBuiltin(specifier) ||
-          (resolved !== undefined && !resolved.startsWith(`${ROOT.replaceAll(path.sep, '/')}/src/`))
+        if (!specifier.startsWith('.')) {
+          violations.push(
+            `${path.relative(ROOT, file)}: imports external package ${specifier}`,
+          );
+        } else if (
+          resolved === undefined ||
+          !SHARED_PURE_PREFIXES.some((prefix) => resolved.startsWith(prefix))
         ) {
-          violations.push(`${path.relative(ROOT, file)}: imports ${specifier}`);
+          violations.push(
+            `${path.relative(ROOT, file)}: imports outside shared layers ${specifier}`,
+          );
         }
       }
       for (const name of importedGlobals(source)) {
@@ -235,6 +239,21 @@ test('noble imports stay inside the noble adapter', () => {
       if (specifier === '@stoprocent/noble') {
         violations.push(`${path.relative(ROOT, file)}: imports ${specifier}`);
       }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
+test('storage, query, and cache keys come from config', () => {
+  const violations: string[] = [];
+  const configRoot = `${ROOT.replaceAll(path.sep, '/')}/web/src/config/`;
+  const keyPattern =
+    /['"]yesoul-[a-z0-9-]+['"]|['"](?:mock|demo|programSpeed)['"]/;
+
+  for (const file of walk(path.join(ROOT, 'web/src'))) {
+    if (file.replaceAll(path.sep, '/').startsWith(configRoot)) continue;
+    if (keyPattern.test(readFileSync(file, 'utf8'))) {
+      violations.push(path.relative(ROOT, file));
     }
   }
   assert.deepEqual(violations, []);

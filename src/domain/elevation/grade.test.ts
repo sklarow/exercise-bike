@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { CADENCE_HIIT, NEON_FLOW } from '../workout';
 import {
   ELEVATION_FADE_END,
   ELEVATION_FADE_START,
@@ -10,7 +11,6 @@ import {
   programTargetResistance,
   shortestLoopDelta,
 } from './grade';
-import { CADENCE_HIIT, NEON_FLOW } from './program';
 
 const EPSILON = 1e-12;
 

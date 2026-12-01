@@ -303,9 +303,10 @@ test('raw colors live only in the token source', () => {
   assert.deepEqual(violations, []);
 });
 
-test('JS renderers read colors through the theme bridge', () => {
+test('JS color literals live only in the token source', () => {
   const violations: string[] = [];
-  for (const file of walkTs('web/src/render')) {
+  for (const file of walkTs('web/src')) {
+    if (file.endsWith('.test.ts')) continue;
     const content = readFileSync(file, 'utf8');
     if (
       /#[0-9a-fA-F]{3,8}\b|rgba?\(|0x[0-9a-fA-F]{6}(?![0-9a-fA-F])/.test(

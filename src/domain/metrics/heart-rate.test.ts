@@ -5,12 +5,9 @@ import {
   clampAge,
   heartRateIntensity,
   heartRateZone,
-  heartRateZoneColor,
   heartRateZoneRange,
   maxHeartRate,
-  mixHex,
-  zoneColor,
-} from './hr-zones';
+} from './heart-rate';
 
 test('max heart rate is 220 minus age', () => {
   assert.equal(maxHeartRate(35), 185);
@@ -41,21 +38,8 @@ test('zone ranges are contiguous and inclusive', () => {
   assert.deepEqual(heartRateZoneRange(5, maxHr), [180, 199]);
 });
 
-test('zone colour runs continuously through the five colours', () => {
-  assert.equal(heartRateZoneColor(100, 200), '#5bc8ff'); // 50%
-  assert.equal(heartRateZoneColor(150, 200), '#ffe14d'); // 75%
-  assert.equal(heartRateZoneColor(200, 200), '#ff4d4d'); // 100%
+test('intensity is the fraction from 50% to 100% of max heart rate', () => {
   assert.equal(heartRateIntensity(100, 200), 0);
   assert.equal(heartRateIntensity(150, 200), 0.5);
   assert.equal(heartRateIntensity(200, 200), 1);
-  assert.equal(mixHex('#000000', '#ffffff', 0.5), '#808080');
-});
-
-test('zone colors follow the five-zone palette', () => {
-  assert.equal(zoneColor(1), '#5bc8ff');
-  assert.equal(zoneColor(2), '#2fd66f');
-  assert.equal(zoneColor(3), '#ffe14d');
-  assert.equal(zoneColor(4), '#ff9a3d');
-  assert.equal(zoneColor(5), '#ff4d4d');
-  assert.equal(zoneColor(0), '#898781');
 });

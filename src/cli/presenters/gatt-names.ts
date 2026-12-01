@@ -1,6 +1,6 @@
 /** Human-readable Bluetooth SIG names for GATT exploration output. */
 
-export const SERVICE_NAMES: Record<string, string> = {
+const SERVICE_NAMES: Record<string, string> = {
   '1800': 'Generic Access',
   '1801': 'Generic Attribute',
   '180a': 'Device Information',
@@ -14,7 +14,7 @@ export const SERVICE_NAMES: Record<string, string> = {
   fab0: 'Unknown vendor service (0xFAB0)',
 };
 
-export const CHARACTERISTIC_NAMES: Record<string, string> = {
+const CHARACTERISTIC_NAMES: Record<string, string> = {
   '2a00': 'Device Name',
   '2a01': 'Appearance',
   '2a19': 'Battery Level',
@@ -51,7 +51,7 @@ export const CHARACTERISTIC_NAMES: Record<string, string> = {
   d18d2c10c44c11e8a355529269fb1459: 'Huawei Fitness Extension Data',
 };
 
-export const DESCRIPTOR_NAMES: Record<string, string> = {
+const DESCRIPTOR_NAMES: Record<string, string> = {
   '2900': 'Characteristic Extended Properties',
   '2901': 'Characteristic User Description',
   '2902': 'Client Characteristic Configuration',

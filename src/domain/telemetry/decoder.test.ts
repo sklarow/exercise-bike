@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { formatBikeState } from '../../format/bike-state';
+import { formatDuration } from '../../format/duration';
 import {
   decodeIndoorBikeData,
   decodeTrainingStatus,
-  formatBikeState,
-  formatDuration,
   FtmsDecodeError,
-  mergeBikeState,
-  type BikeState,
-} from './ftms';
+} from './decoder';
+import { mergeBikeState } from './merge';
+import type { BikeState } from './types';
 
 /**
  * Packets taken from TrackMyIndoorWorkout's test/yesoul_s3_test.dart, whose

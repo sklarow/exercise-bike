@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { compareRange } from '../../format/range';
+import {
+  formatEffort,
+  formatResistanceTarget,
+  formatRpm,
+} from '../../format/workout';
 import {
   CADENCE_HIIT,
   DISTANCE_FREE_WINDOW_M,
   DISTANCE_RESISTANCE_TOLERANCE,
   NEON_FLOW,
-  compareRange,
   distanceResistanceBand,
   distanceResistanceOnTarget,
-  formatEffort,
-  formatResistanceTarget,
-  formatRpm,
   phaseAt,
   phaseAtDistance,
   programDistance,
@@ -19,7 +21,7 @@ import {
   programLength,
   resistanceBand,
   rpmBand,
-} from './program';
+} from './index';
 
 test('program totals and phase composition', () => {
   assert.equal(programDuration(CADENCE_HIIT), 600);

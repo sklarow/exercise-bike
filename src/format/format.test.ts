@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CADENCE_HIIT, NEON_FLOW } from './domain/workout';
-import { formatDuration } from './format/duration';
-import { clamp, clamp01, linearFade, smoothstep } from './format/numeric';
-import { compareRange } from './format/range';
+import { CADENCE_HIIT, NEON_FLOW } from '../domain/workout';
+import { formatDuration } from './duration';
+import { clamp, clamp01, linearFade, smoothstep } from './numeric';
+import { compareRange } from './range';
 import {
   inTargetWindow,
   targetCredit,
   targetStatus,
-} from './format/target-window';
+} from './target-window';
 import {
   formatEffort,
   formatResistanceTarget,
   formatRpm,
-} from './format/workout';
+} from './workout';
 
 test('formats durations consistently', () => {
   assert.equal(formatDuration(undefined), '-');
