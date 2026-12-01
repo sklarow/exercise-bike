@@ -28,6 +28,7 @@ import { RideSceneHost } from './render/host';
 import { APP_CONFIG, QUERY_PARAMS } from './config/app.config';
 import { isWebBluetoothSupported } from './platform/bluetooth-support';
 import { browserClock } from './platform/clock';
+import { PwaPlatform } from './platform/pwa';
 import { Store } from './state/store';
 import { ThemeController } from './theme/controller';
 import { render } from './ui/index';
@@ -48,11 +49,6 @@ import {
 import { SimulationPanel } from './ui/simulation-panel';
 import { mountTemplates } from './ui/templates';
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-}
-
 const appRoot = document.getElementById('app-root');
 if (!appRoot) throw new Error('Missing #app-root');
 mountTemplates(appRoot);
@@ -63,6 +59,8 @@ const appStorage = createLocalStorageAppStorage();
 const profile = new ProfileService(appStorage);
 const theme = new ThemeController(appStorage);
 theme.init();
+const pwa = new PwaPlatform();
+pwa.init();
 
 const params = new URLSearchParams(window.location.search);
 const enabled = APP_CONFIG.enabledQueryValue;
@@ -87,7 +85,6 @@ const view = (): ViewState => viewStore.get();
 viewStore.subscribe(() => refresh());
 
 const sessionTracker = new SessionTracker(browserClock);
-let wakeLock: WakeLockSentinel | undefined;
 let simulationPanel: SimulationPanel | undefined;
 
 let lastProgramStatus: WorkoutStatus | null = null;
@@ -327,20 +324,6 @@ function handleProgramChange(program: WorkoutSessionView | null): void {
   feedRideGrade();
 }
 
-async function acquireWakeLock(): Promise<void> {
-  if (!('wakeLock' in navigator)) return;
-  try {
-    wakeLock = await navigator.wakeLock.request(APP_CONFIG.wakeLockType);
-  } catch {
-    wakeLock = undefined;
-  }
-}
-
-async function releaseWakeLock(): Promise<void> {
-  await wakeLock?.release().catch(() => undefined);
-  wakeLock = undefined;
-}
-
 async function connect(): Promise<void> {
   update({ connection: 'connecting', error: undefined, averages: undefined });
   clearSessionStats();
@@ -361,7 +344,7 @@ async function connect(): Promise<void> {
     }
     update({ connection: 'connected', simulated: false });
     programPlayer.setActive(isActivityActive());
-    await acquireWakeLock();
+    await pwa.acquireWakeLock();
   } catch (error) {
     programPlayer.setActive(false);
     update({
@@ -377,7 +360,7 @@ function disconnect(): void {
   programPlayer.setActive(false);
   sessionTracker.resetAverages();
   resetRideScene();
-  void releaseWakeLock();
+  void pwa.releaseWakeLock();
   update({ connection: 'disconnected', activity: 'unknown', simulated: false });
 }
 
@@ -385,7 +368,7 @@ function handleTelemetryDisconnected(): void {
   programPlayer.setActive(false);
   sessionTracker.resetAverages();
   resetRideScene();
-  void releaseWakeLock();
+  void pwa.releaseWakeLock();
   update({ connection: 'disconnected', activity: 'unknown' });
 }
 
@@ -441,16 +424,6 @@ els.shell.connectButton.addEventListener('click', () => {
   else void connect();
 });
 
-let installPrompt: BeforeInstallPromptEvent | undefined;
-
-function isStandaloneApp(): boolean {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.matchMedia('(display-mode: fullscreen)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
-
 function setInstallHelpOpen(open: boolean): void {
   if (!open) {
     closeInstallHelp(true);
@@ -467,35 +440,27 @@ function setInstallHelpOpen(open: boolean): void {
   els.shell.installHelp.scrollIntoView({ block: 'start' });
 }
 
-if (isStandaloneApp()) els.shell.installButton.hidden = true;
+if (pwa.isStandalone()) els.shell.installButton.hidden = true;
 
-if (/Android/i.test(navigator.userAgent)) {
-  const target = new URL(window.location.href);
-  target.search = '';
-  target.hash = '';
-  const scheme = target.protocol.replace(':', '');
-  els.shell.openInChrome.href = `intent://${target.host}${target.pathname}#Intent;scheme=${scheme};package=${APP_CONFIG.androidChromePackage};S.browser_fallback_url=${encodeURIComponent(target.href)};end`;
+const androidIntent = pwa.androidIntentUrl(window.location.href);
+if (androidIntent) {
+  els.shell.openInChrome.href = androidIntent;
   els.shell.openInChrome.hidden = false;
 }
 
-window.addEventListener('beforeinstallprompt', (event) => {
-  event.preventDefault();
-  installPrompt = event as BeforeInstallPromptEvent;
-  if (!isStandaloneApp()) els.shell.installButton.hidden = false;
-});
-
-window.addEventListener('appinstalled', () => {
-  installPrompt = undefined;
+pwa.onInstallChange((available) => {
+  if (available) {
+    if (!pwa.isStandalone()) els.shell.installButton.hidden = false;
+    return;
+  }
   els.shell.installButton.hidden = true;
   els.shell.installHelp.hidden = true;
   els.shell.installButton.setAttribute('aria-expanded', 'false');
 });
 
 els.shell.installButton.addEventListener('click', () => {
-  const install = installPrompt;
-  if (install) {
-    installPrompt = undefined;
-    void install.prompt();
+  if (pwa.installAvailable()) {
+    void pwa.promptInstall();
     return;
   }
   setInstallHelpOpen(els.shell.installHelp.hidden);
@@ -648,7 +613,9 @@ document.addEventListener('visibilitychange', () => {
     return;
   }
   if (view().mode === 'ride') rideScene?.start();
-  if (view().connection === 'connected' && !wakeLock) void acquireWakeLock();
+  if (view().connection === 'connected' && !pwa.wakeLockActive) {
+    void pwa.acquireWakeLock();
+  }
 });
 
 refresh();
@@ -663,10 +630,12 @@ window.addEventListener('pagehide', (event) => {
   if (!event.persisted) rideScene?.destroy();
 });
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker
-      .register(`${import.meta.env.BASE_URL}${APP_CONFIG.serviceWorkerPath}`)
-      .catch((error) => console.warn('Service worker registration failed', error));
+    void pwa.registerServiceWorker(import.meta.env.BASE_URL);
   });
 }
+
+pwa.onUpdateReady(() => {
+  console.info('App update ready — reload to use the new version.');
+});

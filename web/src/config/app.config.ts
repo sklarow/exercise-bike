@@ -17,5 +17,4 @@ export const APP_CONFIG = {
   defaultProgramSpeed: 1,
   wakeLockType: 'screen',
   androidChromePackage: 'com.android.chrome',
-  serviceWorkerPath: 'sw.js',
 } as const;
