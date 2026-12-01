@@ -7,7 +7,7 @@ import { GRADE_CONFIG } from './config/grade.config';
 import { HEART_RATE_CONFIG } from './config/heart-rate.config';
 import { TELEMETRY_CONFIG } from './config/telemetry.config';
 import { WORKOUT_CONFIG } from './config/workout.config';
-import { NEON_FLOW } from './program';
+import { NEON_FLOW } from './domain/workout';
 
 test('workout configuration invariants hold', () => {
   assert.equal(

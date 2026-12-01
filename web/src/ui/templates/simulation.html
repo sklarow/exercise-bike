@@ -1,0 +1,54 @@
+    <button class="mock-fab" id="mock-fab" type="button" hidden>
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path d="M4 7h10M18 7h2M4 17h4M12 17h8M7 4v6M17 14v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+      <span>Sim</span>
+    </button>
+    <aside class="mock-panel" id="mock-panel" hidden aria-label="Simulated inputs">
+      <div class="mock-head">
+        <h2 class="mock-title">Simulation</h2>
+        <button class="mock-close" id="mock-close" type="button" aria-label="Close simulation panel">×</button>
+      </div>
+
+      <label class="mock-check">
+        <input type="checkbox" id="mock-pedaling" />
+        <span>Pedaling</span>
+      </label>
+
+      <label class="mock-field">
+        <span class="mock-label">Cadence <b id="mock-cadence-value"></b> rpm</span>
+        <input type="range" id="mock-cadence" min="0" max="120" step="1" />
+      </label>
+
+      <label class="mock-field">
+        <span class="mock-label">Power <b id="mock-power-value"></b> W</span>
+        <input type="range" id="mock-power" min="0" max="400" step="1" />
+      </label>
+
+      <label class="mock-field">
+        <span class="mock-label">Resistance <b id="mock-resistance-value"></b></span>
+        <input type="range" id="mock-resistance" min="0" max="100" step="1" />
+      </label>
+
+      <label class="mock-check">
+        <input type="checkbox" id="mock-hr-connected" />
+        <span>Heart-rate sensor</span>
+      </label>
+
+      <label class="mock-field">
+        <span class="mock-label">Heart rate <b id="mock-hr-value"></b> bpm</span>
+        <input type="range" id="mock-hr" min="40" max="200" step="1" />
+      </label>
+
+      <p class="mock-zone">
+        <span class="mock-zone-dot" id="mock-zone-dot"></span>
+        <span id="mock-zone"></span>
+      </p>
+
+      <label class="mock-check">
+        <input type="checkbox" id="mock-auto" />
+        <span>Vary automatically</span>
+      </label>
+
+      <p class="mock-note">Simulated data — not the bike. Speed follows cadence.</p>
+    </aside>

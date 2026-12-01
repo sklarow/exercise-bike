@@ -23,39 +23,44 @@ import {
 } from '../../src/services/workout-session';
 import { createLocalStorageAppStorage } from './adapters/local-storage';
 import { createTelemetrySource } from './app/telemetry-source-factory';
-import { startConfetti } from './confetti';
+import { startConfetti } from './render/effects/confetti';
+import { RideSceneHost } from './render/host';
 import { APP_CONFIG, QUERY_PARAMS } from './config/app.config';
 import { isWebBluetoothSupported } from './platform/bluetooth-support';
 import { browserClock } from './platform/clock';
-import type { RideSceneHandle } from './ride-scene';
+import { PwaPlatform } from './platform/pwa';
 import { Store } from './state/store';
 import { ThemeController } from './theme/controller';
+import { render } from './ui/index';
+import { getElements } from './ui/elements';
 import {
-  getElements,
   initProfile,
-  initProgramUI,
-  populateProgramModal,
-  render,
-  resetProgramDetails,
   renderHint,
   setConnectButton,
   updateThemeButtonLabel,
-  type ViewMode,
-  type ViewState,
-} from './ui';
+} from './ui/shell-view';
+import { DialogController } from './ui/dialogs/dialog-controller';
+import type { ViewMode, ViewState } from './ui/types';
+import {
+  initProgramUI,
+  populateProgramModal,
+  resetProgramDetails,
+} from './ui/programs-view';
 import { SimulationPanel } from './ui/simulation-panel';
+import { mountTemplates } from './ui/templates';
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-}
-
+const appRoot = document.getElementById('app-root');
+if (!appRoot) throw new Error('Missing #app-root');
+mountTemplates(appRoot);
 const els = getElements();
+const dialogs = new DialogController();
 const supported = isWebBluetoothSupported();
 const appStorage = createLocalStorageAppStorage();
 const profile = new ProfileService(appStorage);
 const theme = new ThemeController(appStorage);
 theme.init();
+const pwa = new PwaPlatform();
+pwa.init();
 
 const params = new URLSearchParams(window.location.search);
 const enabled = APP_CONFIG.enabledQueryValue;
@@ -80,7 +85,6 @@ const view = (): ViewState => viewStore.get();
 viewStore.subscribe(() => refresh());
 
 const sessionTracker = new SessionTracker(browserClock);
-let wakeLock: WakeLockSentinel | undefined;
 let simulationPanel: SimulationPanel | undefined;
 
 let lastProgramStatus: WorkoutStatus | null = null;
@@ -109,21 +113,11 @@ const telemetry = new TelemetryController(sessionTracker, {
   },
 });
 
-initProfile(els, profile, (maxHr) => update({ maxHeartRate: maxHr }));
-initProgramUI(els);
-updateThemeButtonLabel(els.themeToggle, theme);
+initProfile(els.metrics, profile, (maxHr) => update({ maxHeartRate: maxHr }));
+initProgramUI(els.programs);
+updateThemeButtonLabel(els.shell.themeToggle, theme);
 
-function webglAvailable(): boolean {
-  try {
-    const probe = document.createElement('canvas');
-    return Boolean(probe.getContext('webgl2') ?? probe.getContext('webgl'));
-  } catch {
-    return false;
-  }
-}
-
-const rideCanvas = document.getElementById('ride-canvas');
-let rideScene: RideSceneHandle | undefined;
+let rideScene: RideSceneHost | undefined;
 
 /** The bike counts as active while pedaling; the program follows it. */
 function isActivityActive(): boolean {
@@ -143,25 +137,58 @@ function errorMessage(error: unknown): string {
 function refresh(): void {
   const state = view();
   render(els, state);
-  setConnectButton(els, state);
-  renderHint(els, state);
+  setConnectButton(els.shell, state);
+  renderHint(els.shell, state);
 }
 
 function update(patch: Partial<ViewState>): void {
   viewStore.update(patch);
 }
 
-function setMenuOpen(open: boolean): void {
-  els.menuPanel.hidden = !open;
-  els.menuBackdrop.hidden = !open;
-  els.menuToggle.setAttribute('aria-expanded', String(open));
-  els.menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-  if (!open && !els.installHelp.hidden) {
-    els.installHelp.hidden = true;
-    els.installButton.setAttribute('aria-expanded', 'false');
+function visibleFocus(element: HTMLElement | undefined): HTMLElement | undefined {
+  if (!element || !element.isConnected || element.closest('[hidden]')) {
+    return undefined;
   }
-  if (open) els.menuClose.focus();
-  else els.menuToggle.focus();
+  return element.getClientRects().length > 0 ? element : undefined;
+}
+
+function closeInstallHelp(restoreFocus = true): void {
+  if (!els.shell.installHelp.hidden) {
+    dialogs.close(els.shell.installHelp, restoreFocus);
+  }
+  els.shell.installHelp.hidden = true;
+  els.shell.installButton.setAttribute('aria-expanded', 'false');
+}
+
+function finalizeMenuClosed(): void {
+  closeInstallHelp(false);
+  els.shell.menuPanel.hidden = true;
+  els.shell.menuBackdrop.hidden = true;
+  els.shell.menuToggle.setAttribute('aria-expanded', 'false');
+  els.shell.menuToggle.setAttribute('aria-label', 'Open menu');
+}
+
+function setMenuOpen(open: boolean): void {
+  if (open) {
+    els.shell.menuBackdrop.hidden = false;
+    els.shell.menuToggle.setAttribute('aria-expanded', 'true');
+    els.shell.menuToggle.setAttribute('aria-label', 'Close menu');
+    dialogs.show({
+      element: els.shell.menuPanel,
+      backdrop: els.shell.menuBackdrop,
+      dismissOnBackdrop: true,
+      initialFocus: els.shell.menuClose,
+      returnFocus: els.shell.menuToggle,
+      onClose: finalizeMenuClosed,
+    });
+    return;
+  }
+
+  if (!els.shell.menuPanel.hidden) {
+    closeInstallHelp(false);
+    dialogs.close(els.shell.menuPanel);
+  }
+  finalizeMenuClosed();
 }
 
 function currentRideGrade(): number {
@@ -195,9 +222,7 @@ function feedRideScene(): void {
 }
 
 function resetRideScene(): void {
-  rideScene?.setMotion(0, 0);
-  rideScene?.setHeartRate(undefined, maxHeartRate(profile.getAge()));
-  rideScene?.setGrade(0);
+  rideScene?.reset();
 }
 
 function applySession(
@@ -276,7 +301,7 @@ function handleProgramChange(program: WorkoutSessionView | null): void {
         update({ program, programScore: undefined, programFinish: finish });
         stopCelebration();
         celebrationStop = startConfetti(
-          els.finishConfetti,
+          els.programs.finishConfetti,
           WORKOUT_CONFIG.distanceFinishConfettiIntensity,
         );
       }
@@ -289,7 +314,7 @@ function handleProgramChange(program: WorkoutSessionView | null): void {
       };
       update({ program, programScore: score, programFinish: finish });
       stopCelebration();
-      celebrationStop = startConfetti(els.finishConfetti, score.score);
+      celebrationStop = startConfetti(els.programs.finishConfetti, score.score);
     }
   } else {
     update({ program });
@@ -297,20 +322,6 @@ function handleProgramChange(program: WorkoutSessionView | null): void {
 
   lastProgramStatus = status;
   feedRideGrade();
-}
-
-async function acquireWakeLock(): Promise<void> {
-  if (!('wakeLock' in navigator)) return;
-  try {
-    wakeLock = await navigator.wakeLock.request(APP_CONFIG.wakeLockType);
-  } catch {
-    wakeLock = undefined;
-  }
-}
-
-async function releaseWakeLock(): Promise<void> {
-  await wakeLock?.release().catch(() => undefined);
-  wakeLock = undefined;
 }
 
 async function connect(): Promise<void> {
@@ -333,7 +344,7 @@ async function connect(): Promise<void> {
     }
     update({ connection: 'connected', simulated: false });
     programPlayer.setActive(isActivityActive());
-    await acquireWakeLock();
+    await pwa.acquireWakeLock();
   } catch (error) {
     programPlayer.setActive(false);
     update({
@@ -349,7 +360,7 @@ function disconnect(): void {
   programPlayer.setActive(false);
   sessionTracker.resetAverages();
   resetRideScene();
-  void releaseWakeLock();
+  void pwa.releaseWakeLock();
   update({ connection: 'disconnected', activity: 'unknown', simulated: false });
 }
 
@@ -357,7 +368,7 @@ function handleTelemetryDisconnected(): void {
   programPlayer.setActive(false);
   sessionTracker.resetAverages();
   resetRideScene();
-  void releaseWakeLock();
+  void pwa.releaseWakeLock();
   update({ connection: 'disconnected', activity: 'unknown' });
 }
 
@@ -402,7 +413,7 @@ function stopSimulation(): void {
   });
 }
 
-els.connectButton.addEventListener('click', () => {
+els.shell.connectButton.addEventListener('click', () => {
   setMenuOpen(false);
   if (view().simulated) {
     stopSimulation();
@@ -413,85 +424,55 @@ els.connectButton.addEventListener('click', () => {
   else void connect();
 });
 
-let installPrompt: BeforeInstallPromptEvent | undefined;
-
-function isStandaloneApp(): boolean {
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.matchMedia('(display-mode: fullscreen)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
-
 function setInstallHelpOpen(open: boolean): void {
-  els.installHelp.hidden = !open;
-  els.installButton.setAttribute('aria-expanded', String(open));
-  if (open) {
-    els.installHelpClose.focus();
-    els.installHelp.scrollIntoView({ block: 'start' });
-  } else {
-    els.installButton.focus();
+  if (!open) {
+    closeInstallHelp(true);
+    return;
   }
+  if (!els.shell.installHelp.hidden) return;
+  els.shell.installButton.setAttribute('aria-expanded', 'true');
+  dialogs.show({
+    element: els.shell.installHelp,
+    initialFocus: els.shell.installHelpClose,
+    returnFocus: els.shell.installButton,
+    onClose: () => closeInstallHelp(false),
+  });
+  els.shell.installHelp.scrollIntoView({ block: 'start' });
 }
 
-if (isStandaloneApp()) els.installButton.hidden = true;
+if (pwa.isStandalone()) els.shell.installButton.hidden = true;
 
-if (/Android/i.test(navigator.userAgent)) {
-  const target = new URL(window.location.href);
-  target.search = '';
-  target.hash = '';
-  const scheme = target.protocol.replace(':', '');
-  els.openInChrome.href = `intent://${target.host}${target.pathname}#Intent;scheme=${scheme};package=${APP_CONFIG.androidChromePackage};S.browser_fallback_url=${encodeURIComponent(target.href)};end`;
-  els.openInChrome.hidden = false;
+const androidIntent = pwa.androidIntentUrl(window.location.href);
+if (androidIntent) {
+  els.shell.openInChrome.href = androidIntent;
+  els.shell.openInChrome.hidden = false;
 }
 
-window.addEventListener('beforeinstallprompt', (event) => {
-  event.preventDefault();
-  installPrompt = event as BeforeInstallPromptEvent;
-  if (!isStandaloneApp()) els.installButton.hidden = false;
-});
-
-window.addEventListener('appinstalled', () => {
-  installPrompt = undefined;
-  els.installButton.hidden = true;
-  els.installHelp.hidden = true;
-  els.installButton.setAttribute('aria-expanded', 'false');
-});
-
-els.installButton.addEventListener('click', () => {
-  const install = installPrompt;
-  if (install) {
-    installPrompt = undefined;
-    void install.prompt();
+pwa.onInstallChange((available) => {
+  if (available) {
+    if (!pwa.isStandalone()) els.shell.installButton.hidden = false;
     return;
   }
-  setInstallHelpOpen(els.installHelp.hidden);
-});
-els.installHelpClose.addEventListener('click', () => setInstallHelpOpen(false));
-
-els.menuToggle.addEventListener('click', () => {
-  setMenuOpen(els.menuPanel.hidden);
-});
-els.menuClose.addEventListener('click', () => setMenuOpen(false));
-els.menuBackdrop.addEventListener('click', () => setMenuOpen(false));
-document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape') return;
-  if (!els.stopConfirm.hidden) {
-    closeStopConfirm();
-    return;
-  }
-  if (!els.resetConfirm.hidden) {
-    closeResetConfirm();
-    return;
-  }
-  if (!els.programModal.hidden) {
-    closeProgramModal();
-    return;
-  }
-  if (!els.menuPanel.hidden) setMenuOpen(false);
+  els.shell.installButton.hidden = true;
+  els.shell.installHelp.hidden = true;
+  els.shell.installButton.setAttribute('aria-expanded', 'false');
 });
 
-for (const tab of els.viewTabs) {
+els.shell.installButton.addEventListener('click', () => {
+  if (pwa.installAvailable()) {
+    void pwa.promptInstall();
+    return;
+  }
+  setInstallHelpOpen(els.shell.installHelp.hidden);
+});
+els.shell.installHelpClose.addEventListener('click', () => setInstallHelpOpen(false));
+
+els.shell.menuToggle.addEventListener('click', () => {
+  setMenuOpen(els.shell.menuPanel.hidden);
+});
+els.shell.menuClose.addEventListener('click', () => setMenuOpen(false));
+
+for (const tab of els.shell.viewTabs) {
   tab.addEventListener('click', () => {
     const target = tab.dataset.view;
     if (target === 'metrics' || target === 'programs' || target === 'ride') {
@@ -509,36 +490,32 @@ function toggleProgramPause(): void {
 
 function startProgram(program: WorkoutProgram): void {
   closeProgramModal(false);
-  resetProgramDetails(els);
+  resetProgramDetails(els.programs);
   resetSessionStats();
   programPlayer.setActive(isActivityActive());
   programPlayer.start(program);
   setMode('ride');
+  els.shell.menuToggle.focus();
 }
 
-let programModalTrigger: HTMLElement | undefined;
 let modalProgram: WorkoutProgram | undefined;
 
 function openProgramModal(program: WorkoutProgram, trigger: HTMLElement): void {
-  programModalTrigger = trigger;
   modalProgram = program;
-  populateProgramModal(els, program);
-  els.programModal.hidden = false;
+  populateProgramModal(els.programs, program);
   refresh();
-  els.programModalClose.focus();
+  dialogs.show({
+    element: els.programs.programModal,
+    dismissOnBackdrop: true,
+    initialFocus: els.programs.programModalClose,
+    returnFocus: () => visibleFocus(trigger) ?? els.shell.menuToggle,
+  });
 }
 
 function closeProgramModal(refocus = true): void {
-  if (els.programModal.hidden) return;
-  els.programModal.hidden = true;
-  const trigger = programModalTrigger;
-  programModalTrigger = undefined;
-  if (!refocus) return;
-  if (trigger && trigger.offsetParent !== null) trigger.focus();
-  else els.menuToggle.focus();
+  if (els.programs.programModal.hidden) return;
+  dialogs.close(els.programs.programModal, refocus);
 }
-
-let stopTrigger: HTMLElement | undefined;
 
 function openStopConfirm(trigger: HTMLElement): void {
   const status = view().program?.status;
@@ -551,44 +528,38 @@ function openStopConfirm(trigger: HTMLElement): void {
     resetSessionStats();
     return;
   }
-  stopTrigger = trigger;
-  els.stopConfirm.hidden = false;
-  els.stopConfirmCancel.focus();
+  dialogs.show({
+    element: els.dialogs.stopConfirm,
+    dismissOnBackdrop: true,
+    initialFocus: els.dialogs.stopConfirmCancel,
+    returnFocus: () => visibleFocus(trigger) ?? els.shell.menuToggle,
+  });
 }
 
 function closeStopConfirm(refocus = true): void {
-  if (els.stopConfirm.hidden) return;
-  els.stopConfirm.hidden = true;
-  const trigger = stopTrigger;
-  stopTrigger = undefined;
-  if (!refocus) return;
-  if (trigger && trigger.offsetParent !== null) trigger.focus();
-  else els.menuToggle.focus();
+  if (els.dialogs.stopConfirm.hidden) return;
+  dialogs.close(els.dialogs.stopConfirm, refocus);
 }
 
 function confirmStopProgram(): void {
   closeStopConfirm(false);
   programPlayer.stop();
   resetSessionStats();
-  els.menuToggle.focus();
+  els.shell.menuToggle.focus();
 }
 
-let resetTrigger: HTMLElement | undefined;
-
 function openResetConfirm(trigger: HTMLElement): void {
-  resetTrigger = trigger;
-  els.resetConfirm.hidden = false;
-  els.resetConfirmCancel.focus();
+  dialogs.show({
+    element: els.dialogs.resetConfirm,
+    dismissOnBackdrop: true,
+    initialFocus: els.dialogs.resetConfirmCancel,
+    returnFocus: () => visibleFocus(trigger) ?? els.shell.menuToggle,
+  });
 }
 
 function closeResetConfirm(refocus = true): void {
-  if (els.resetConfirm.hidden) return;
-  els.resetConfirm.hidden = true;
-  const trigger = resetTrigger;
-  resetTrigger = undefined;
-  if (!refocus) return;
-  if (trigger && trigger.offsetParent !== null) trigger.focus();
-  else els.menuToggle.focus();
+  if (els.dialogs.resetConfirm.hidden) return;
+  dialogs.close(els.dialogs.resetConfirm, refocus);
 }
 
 function confirmResetRide(): void {
@@ -596,7 +567,7 @@ function confirmResetRide(): void {
   resetSessionStats(true);
 }
 
-els.programGrid.addEventListener('click', (event) => {
+els.programs.programGrid.addEventListener('click', (event) => {
   const target =
     event.target instanceof Element
       ? event.target.closest<HTMLElement>('[data-program-id]')
@@ -609,39 +580,31 @@ els.programGrid.addEventListener('click', (event) => {
   if (target.dataset.action === 'start') startProgram(program);
   else if (target.dataset.action === 'more') openProgramModal(program, target);
 });
-els.programModalClose.addEventListener('click', () => closeProgramModal());
-els.programModalCancel.addEventListener('click', () => closeProgramModal());
-els.programModalStart.addEventListener('click', () => {
+els.programs.programModalClose.addEventListener('click', () => closeProgramModal());
+els.programs.programModalCancel.addEventListener('click', () => closeProgramModal());
+els.programs.programModalStart.addEventListener('click', () => {
   if (modalProgram) startProgram(modalProgram);
 });
-els.programModal.addEventListener('click', (event) => {
-  if (event.target === els.programModal) closeProgramModal();
-});
-els.programPause.addEventListener('click', toggleProgramPause);
-els.programsPause.addEventListener('click', toggleProgramPause);
-els.programStop.addEventListener('click', () => openStopConfirm(els.programStop));
-els.programsStop.addEventListener('click', () => openStopConfirm(els.programsStop));
-els.programsRide.addEventListener('click', () => setMode('ride'));
-els.rideReset.addEventListener('click', () => openResetConfirm(els.rideReset));
-els.resetConfirmCancel.addEventListener('click', () => closeResetConfirm());
-els.resetConfirmAccept.addEventListener('click', confirmResetRide);
-els.resetConfirm.addEventListener('click', (event) => {
-  if (event.target === els.resetConfirm) closeResetConfirm();
-});
-els.programFinishDone.addEventListener('click', () => {
+els.ride.programPause.addEventListener('click', toggleProgramPause);
+els.programs.programsPause.addEventListener('click', toggleProgramPause);
+els.ride.programStop.addEventListener('click', () => openStopConfirm(els.ride.programStop));
+els.programs.programsStop.addEventListener('click', () => openStopConfirm(els.programs.programsStop));
+els.programs.programsRide.addEventListener('click', () => setMode('ride'));
+els.ride.rideReset.addEventListener('click', () => openResetConfirm(els.ride.rideReset));
+els.dialogs.resetConfirmCancel.addEventListener('click', () => closeResetConfirm());
+els.dialogs.resetConfirmAccept.addEventListener('click', confirmResetRide);
+els.programs.programFinishDone.addEventListener('click', () => {
   programPlayer.done();
   resetSessionStats();
   setMode('programs');
+  els.shell.menuToggle.focus();
 });
-els.stopConfirmCancel.addEventListener('click', () => closeStopConfirm());
-els.stopConfirmAccept.addEventListener('click', confirmStopProgram);
-els.stopConfirm.addEventListener('click', (event) => {
-  if (event.target === els.stopConfirm) closeStopConfirm();
-});
+els.dialogs.stopConfirmCancel.addEventListener('click', () => closeStopConfirm());
+els.dialogs.stopConfirmAccept.addEventListener('click', confirmStopProgram);
 
-els.themeToggle.addEventListener('click', () => {
+els.shell.themeToggle.addEventListener('click', () => {
   theme.toggle();
-  updateThemeButtonLabel(els.themeToggle, theme);
+  updateThemeButtonLabel(els.shell.themeToggle, theme);
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -650,35 +613,29 @@ document.addEventListener('visibilitychange', () => {
     return;
   }
   if (view().mode === 'ride') rideScene?.start();
-  if (view().connection === 'connected' && !wakeLock) void acquireWakeLock();
+  if (view().connection === 'connected' && !pwa.wakeLockActive) {
+    void pwa.acquireWakeLock();
+  }
 });
 
 refresh();
 
 if (mockEnabled) void startSimulation();
 
-async function setupRideScene(): Promise<void> {
-  if (!(rideCanvas instanceof HTMLCanvasElement)) return;
-  if (!webglAvailable()) {
-    console.warn('WebGL is not available; the ride scene cannot render.');
-    return;
-  }
+rideScene = new RideSceneHost({ canvas: els.ride.rideCanvas });
+feedRideScene();
+if (view().mode === 'ride') rideScene.start();
 
-  const { createRoad3D } = await import('./road3d');
-  rideScene = createRoad3D(rideCanvas);
-  document.body.dataset.renderer = '3d';
-  console.info('Ride scene: Three.js');
+window.addEventListener('pagehide', (event) => {
+  if (!event.persisted) rideScene?.destroy();
+});
 
-  feedRideScene();
-  if (view().mode === 'ride') rideScene.start();
-}
-
-void setupRideScene();
-
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker
-      .register(`${import.meta.env.BASE_URL}${APP_CONFIG.serviceWorkerPath}`)
-      .catch((error) => console.warn('Service worker registration failed', error));
+    void pwa.registerServiceWorker(import.meta.env.BASE_URL);
   });
 }
+
+pwa.onUpdateReady(() => {
+  console.info('App update ready — reload to use the new version.');
+});

@@ -101,7 +101,8 @@ Requires Node 18+ (developed on Node 24). The CLI needs macOS (CoreBluetooth via
 
 ```bash
 npm install
-npm test        # decoder tests, no bike needed
+npm test        # domain, config, architecture, and web-pure tests; no bike needed
+npm run check   # tests + root/web typechecks + production build
 ```
 
 The first CLI run triggers a macOS Bluetooth permission prompt for your terminal. If it never appears, enable the terminal under **System Settings → Privacy & Security → Bluetooth**.
@@ -190,7 +191,7 @@ Append `?mock=1` to the URL to open a simulation panel (reopened from the **Sim*
 The deployed dashboard is an installable **Progressive Web App**. On the tablet's Chrome, open the site, then use Chrome's **Install app** action (⋮ menu or the install icon in the address bar). The app menu also has an **Install app** button: when Chrome offers its native prompt it opens that; otherwise it shows the install steps (including the Incognito warning) and, on Android, an **Open this page in Chrome** link. Launch the installed app from the home screen and it opens **standalone — no address bar** — with the status bar and safe areas accounted for.
 
 - Web Bluetooth works inside the installed app; grant **Nearby devices** when prompted.
-- A service worker caches the app shell and hashed assets in production builds. After the first online load, the interface can open with no network — useful if Wi-Fi drops while the bike is still connected over Bluetooth. New deploys are picked up by the next online load.
+- A build-generated service worker caches the app shell, hashed assets, and install icons in production builds. After the first online load, the interface can open with no network — useful if Wi-Fi drops while the bike is still connected over Bluetooth. The cache name is derived from the emitted bundle, so a new deploy replaces the old cache on the next online load.
 - The install option only appears on HTTPS (or localhost in a production preview). It is not shown when the app is already installed.
 
 If Chrome Android has no Install entry:
@@ -210,7 +211,7 @@ Requirements and notes:
 
 ### Hosting
 
-`.github/workflows/pages.yml` builds `web/` and deploys `web/dist` to GitHub Pages on every push to `main`, at `https://sklarow.github.io/exercise-bike/`. The page is static and sends no data anywhere. The manifest, service worker, and icons live in `web/public` and are copied as-is; the service worker registers only in production builds, so local dev does not cache between edits.
+`.github/workflows/pages.yml` builds `web/` and deploys `web/dist` to GitHub Pages on every push to `main`, at `https://sklarow.github.io/exercise-bike/`. The page is static and sends no data anywhere. The manifest and service worker are generated during `npm run web:build` from `web/src/config/pwa.config.ts`, the token file, and the emitted bundle (see the Vite plugin in `vite.config.mts`); the favicon and icons are copied from `web/public`. The service worker registers only in production builds, so local dev does not cache between edits.
 
 ## Recommended first run
 
@@ -235,49 +236,90 @@ Requirements and notes:
 - CoreBluetooth returns an empty `advertisement.serviceUuids` for every device. Detection therefore uses the advertised name and manufacturer data first, then falls back to a **service-filtered scan** for FTMS `0x1826`, which lets CoreBluetooth do the matching.
 - Manufacturer data is available — the scan output prints the company id (Yesoul's legacy id is `0x027D`).
 
+## Architecture
+
+The codebase is layered so the tested protocol/workout core stays platform-free and the browser and Node runtimes can evolve separately. See `docs/adr/001-layered-architecture-and-theme-tokens.md` for the rationale.
+
+| Layer | Location | Rule |
+|---|---|---|
+| Configuration | `src/config`, `web/src/config` | Typed, immutable policy: protocol UUIDs/scales, telemetry windows, workout tolerances, storage/query keys, render budgets, PWA identity. No DOM or Node access. |
+| Pure helpers | `src/format` | Formatting, numeric/range helpers, UUID normalization. May depend on config only. |
+| Domain | `src/domain` | Pure FTMS decoding, telemetry merge, metrics, workout catalog/phase/targets/scoring, grade math. No browser, Node, or Three.js imports. |
+| Ports | `src/ports` | Small interfaces for clock, telemetry source, storage, BLE scanning/connection, and GATT exploration. No implementations. |
+| Services | `src/services` | Session tracking, workout sessions, profiles, device ranking. Injected clock/ports; no DOM or hardware. |
+| Adapters | `src/adapters/noble`, `web/src/adapters` | Concrete BLE/storage implementations. No UI imports. |
+| CLI | `src/cli` | Pure options, command registry, and presenters; `src/cli/main.ts` is the only Node composition root. Commands reach hardware only through ports. |
+| Web app | `web/src/app`, `web/src/state`, `web/src/platform`, `web/src/theme` | Composition, typed store, browser platform services, and the theme bridge/controller. |
+| UI | `web/src/ui` | Views, templates, dialogs, and presenters. No hardware adapters or render imports. |
+| Render | `web/src/render` | Renderer port/host, Three.js features, and canvas effects. No UI, app, or adapter imports. |
+| Entry points | `src/index.ts`, `web/src/main.ts` | Composition only: construct, wire, start, and dispose. |
+
+`npm test` includes architecture checks that enforce the non-negotiable boundary: shared `config`, `domain`, `format`, `ports`, and `services` code has no external packages, browser globals, Node built-ins, adapters, or CLI imports. It also checks UI/render/adapters separation, that noble imports stay inside its adapter, and that storage/query keys and color literals come from their config/token sources.
+
+### Configuration and tokens
+
+- Business and protocol policy: `src/config/*.config.ts`
+- Web app/render/simulation/PWA policy: `web/src/config/*.config.ts`
+- Design tokens: `web/src/styles/tokens.css` is the canonical color, spacing, type, motion, and layering source. CSS reads the variables directly; JS/Three/canvas code reads them through `web/src/theme/bridge.ts`.
+- PWA manifest, service worker, theme-color meta, prepaint theme key, and app name are generated at dev/build time from `web/src/config/pwa.config.ts` and the token file by `vite.config.mts`. Cache names hash the emitted bundle, so offline reloads work after one online load and a new deploy purges the old cache.
+- `web/index.html` is a minimal shell; app markup lives in `web/src/ui/templates/*.html` and mounts at boot.
+
+### Verification
+
+```bash
+npm run check       # tests, root/web typechecks, production build
+npm run web:dev     # dashboard on the Vite dev server
+npm run web:preview # production build; test install and offline here
+```
+
+Browser behavior is verified with the `playwright-cli` skill (never Playwright packages): use `?mock=1` for simulated telemetry, `?programSpeed=100` to reach a program finish quickly, and exercise menus/dialogs/focus plus the production preview offline after the service worker takes control. Real-hardware CLI checks (`npm run scan`, `dump`, `live`) require the bike and are run manually.
+
 ## Project layout
 
 ```
-src/
-  index.ts       CLI: scan | dump | live
-  noble.ts       adapter handling, scanning, bike detection
-  gatt.ts        GATT tree dump + device-info/FTMS feature decoding
-  ftms.ts        pure FTMS decoders (Indoor Bike Data, Training Status)
-  hr-zones.ts    max heart rate (220 - age) and five-zone mapping
-  program.ts     workout program data + phase/target helpers
-  program-score.ts near-miss scoring for timed programs
-  grade.ts       resistance → road grade + camera-relative lift math
-  session-averages.ts time-weighted cadence/resistance/HR/speed/kcal/h
-  rolling-average.ts time-windowed telemetry smoothing
-  ftms.test.ts   tests built from the Yesoul S3 packet fixtures
-  hr-zones.test.ts
-  program.test.ts
-  program-score.test.ts
-  session-averages.test.ts
-  grade.test.ts
-  rolling-average.test.ts
-  uuids.ts       UUID name tables
-  util.ts        timeout/delay/hex helpers
+src/                         # shared, runtime-neutral code
+  config/                    typed protocol/device/telemetry/workout/HR/grade/CLI policy
+  domain/
+    telemetry/               FTMS decode, merge, types, packet fixtures
+    metrics/                 heart-rate zones, rolling/session averages
+    workout/                 catalog, phases, targets, scoring, types
+    elevation/               resistance -> grade and camera-relative lift
+  format/                    duration/distance/workout/range/numeric/UUID/byte helpers
+  ports/                     clock, telemetry source, storage, BLE/GATT contracts
+  services/                  session tracker, workout session, profile, device ranking
+  adapters/noble/            noble scanner/connection/GATT reader + peripheral registry
+  cli/                       options, command registry, presenters, Node composition
+  platform/async.ts          timeout/delay helpers for the Node adapter
+  index.ts                   CLI entry (calls the CLI composition root)
+  config.test.ts             config invariants
+  architecture.test.ts       layer boundary enforcement
+  theme-contract.test.ts     token/CSS/renderer color contract
+
 web/
-  index.html
+  index.html                 minimal shell (templates mount into #app-root)
   src/
-    main.ts      dashboard bootstrap and state
-    ble.ts       Web Bluetooth connect + notifications
-    program-player.ts program clock, tolerance/free-window distance gate, auto-pause
-    confetti.ts  completion confetti (score- or finish-scaled)
-    elevation-warp.ts GPU elevation uniform + shader injection
-    ground3d.ts  procedural low-poly neon-grid terrain + monoliths
-    road3d.ts    Three.js ride scene (curved road, poles, milestones)
-    ride-scene.ts shared renderer interface
-    mock.ts      ?mock=1 simulation panel
-    profile.ts   persisted age setting
-    ui.ts        tile rendering, tabs, program UI, theme
-    styles.css   palette and layout
-  public/        favicon, manifest, service worker, PWA icons
-vite.config.mts   web build config
-.github/workflows/pages.yml
+    main.ts                  browser composition root
+    adapters/                Web Bluetooth, mock telemetry source, local storage
+    app/                     telemetry source factory
+    config/                  app/simulation/render/UI/PWA config
+    platform/                clock, Bluetooth support, PWA platform
+    pwa/                     build-time manifest/service-worker/token generators
+    render/
+      ride-renderer.ts       renderer port + null renderer
+      host.ts                lazy scene host, fallback, teardown
+      three/                 engine, road, terrain, poles, milestones, streaks, sky, motion, palette, elevation
+      effects/               confetti + shared RAF/canvas/motion primitives
+    state/                   typed store
+    theme/                   token names, runtime bridge, controller, zone colours
+    ui/                      views, dialogs, templates, program presenters
+    styles/                  tokens.css + layered base/layout/components/views/motion CSS
+  public/                    favicon and PWA icons (manifest and service worker are generated)
+
+docs/adr/                    architecture decision records
+vite.config.mts              web build + PWA generation
+.github/workflows/pages.yml  GitHub Pages deploy
 ```
 
 ## Out of scope
 
-Electronic resistance control (the S3 knob is manual), Zwift bridging, custom/imported programs and a program editor, saved distance-program best times/leaderboards, audio cues and RPM-synced music, HR-driven program targets, workout recording/export, charts, and heart-rate strap pairing. The decoders in `src/ftms.ts` and the program model in `src/program.ts` are the reusable cores for those.
+Electronic resistance control (the S3 knob is manual), Zwift bridging, custom/imported programs and a program editor, saved distance-program best times/leaderboards, audio cues and RPM-synced music, HR-driven program targets, workout recording/export, charts, and heart-rate strap pairing. The decoders in `src/domain/telemetry` and the workout model in `src/domain/workout` are the reusable cores for those.

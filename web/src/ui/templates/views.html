@@ -1,0 +1,276 @@
+    <main class="app" id="app" data-connection="disconnected" data-mode="ride">
+      <h1 class="sr-only">Yesoul S3</h1>
+      <section class="metrics-view" id="metrics-view" hidden>
+        <section class="main-grid">
+          <article class="card hero" aria-labelledby="power-label">
+            <h2 class="label" id="power-label">Power</h2>
+            <p class="hero-value"><span id="power-value">—</span><span class="unit">W</span></p>
+          </article>
+
+          <div class="kpi-grid">
+            <article class="card tile">
+              <h2 class="label">Cadence</h2>
+              <p class="tile-value"><span id="cadence-value">—</span><span class="unit">rpm</span></p>
+            </article>
+            <article class="card tile">
+              <h2 class="label">Speed</h2>
+              <p class="tile-value"><span id="speed-value">—</span><span class="unit">km/h</span></p>
+            </article>
+            <article class="card tile">
+              <h2 class="label">Resistance</h2>
+              <p class="tile-value"><span id="resistance-value">—</span><span class="unit">/ 100</span></p>
+              <div
+                class="meter"
+                id="resistance-meter"
+                role="progressbar"
+                aria-label="Resistance level"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+              >
+                <div class="meter-fill" id="resistance-fill"></div>
+              </div>
+            </article>
+            <article class="card tile">
+              <h2 class="label">Elapsed</h2>
+              <p class="tile-value"><span id="elapsed-value">—</span></p>
+            </article>
+          </div>
+        </section>
+
+        <section class="secondary-grid">
+          <article class="card tile">
+            <h2 class="label">Distance</h2>
+            <p class="tile-value"><span id="distance-value">—</span><span class="unit" id="distance-unit">m</span></p>
+          </article>
+          <article class="card tile">
+            <h2 class="label">Calories</h2>
+            <p class="tile-value"><span id="calories-value">—</span><span class="unit">kcal</span></p>
+          </article>
+        </section>
+
+        <article class="card profile" aria-labelledby="profile-label">
+          <div class="profile-copy">
+            <h2 class="label" id="profile-label">Heart rate profile</h2>
+            <p class="profile-note">Max HR = 220 − age. Used for training zones.</p>
+          </div>
+          <div class="profile-controls">
+            <label class="profile-age">
+              Age
+              <input
+                type="number"
+                id="age-input"
+                min="10"
+                max="100"
+                step="1"
+                inputmode="numeric"
+                value="35"
+              />
+            </label>
+            <span class="profile-mhr">Max HR <b id="max-hr">185</b> bpm</span>
+          </div>
+        </article>
+      </section>
+
+      <section class="programs-view" id="programs-view" hidden>
+        <div class="programs-intro">
+          <h2 class="programs-title">Programs</h2>
+          <p class="programs-sub">Structured workouts with cadence or resistance targets. Your knob stays in charge.</p>
+        </div>
+
+        <section class="card program-active" id="program-active" hidden aria-label="Active program">
+          <div class="program-active-head">
+            <div class="program-active-titles">
+              <p class="program-active-meta" id="programs-meta"></p>
+              <span class="program-kind" id="programs-kind">Interval</span>
+              <h3 class="program-active-title" id="programs-phase-title">Warm-Up</h3>
+            </div>
+            <div class="program-active-timers">
+              <span class="program-active-timer" id="programs-timer">0:00</span>
+              <span class="program-active-total" id="programs-total">10:00 left</span>
+            </div>
+          </div>
+          <div class="program-progress" aria-hidden="true"><div class="program-progress-fill" id="programs-progress"></div></div>
+          <p class="program-targets-text" id="programs-targets-text"></p>
+          <p class="program-state-note" id="programs-state-note"></p>
+          <p class="program-next" id="programs-next"></p>
+          <div class="program-active-actions">
+            <button
+              class="program-icon-button program-icon-pause"
+              id="programs-pause"
+              type="button"
+              aria-label="Pause program"
+              data-state="running"
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <rect x="6.75" y="5" width="3.75" height="14" rx="1.6" fill="currentColor" />
+                <rect x="13.5" y="5" width="3.75" height="14" rx="1.6" fill="currentColor" />
+              </svg>
+            </button>
+            <button
+              class="program-icon-button"
+              id="programs-stop"
+              type="button"
+              aria-label="Stop program"
+              data-state="running"
+            >
+              <svg class="icon-stop" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <rect x="6.5" y="6.5" width="11" height="11" rx="1.8" fill="currentColor" />
+              </svg>
+              <svg class="icon-check" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path d="m5 12.5 4.2 4.2L19 6.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <button class="program-button primary program-ride-button" id="programs-ride" type="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M6 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8.5 7h4a3 3 0 0 1 0 6h-3a3 3 0 0 0 0 6h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+              </svg>
+              Ride view
+            </button>
+          </div>
+        </section>
+
+        <div class="program-grid" id="program-grid"></div>
+
+      </section>
+
+      <div class="ride-phase-top" id="ride-phase-top" hidden>
+        <p class="ride-phase-name" id="ride-phase-name"></p>
+        <p class="ride-phase-targets" id="ride-phase-targets">
+          <span class="ride-phase-target-label" id="ride-phase-cadence-label">Cadence:</span>
+          <span class="ride-phase-target-value" id="ride-phase-cadence-range"></span>
+          <span class="ride-phase-target-unit" id="ride-phase-cadence-unit">rpm</span>
+          <span class="ride-phase-target-divider" id="ride-phase-target-divider" aria-hidden="true">|</span>
+          <span class="ride-phase-target-label" id="ride-phase-resistance-label">Resistance:</span>
+          <span class="ride-phase-target-value" id="ride-phase-resistance-range"></span>
+        </p>
+        <p class="ride-phase-countdown" id="ride-phase-countdown"></p>
+        <p class="ride-phase-tip" id="ride-phase-tip" aria-hidden="true">Adjust your cadence and resistance</p>
+        <p class="ride-phase-note" id="ride-phase-note" hidden>Start pedaling to begin</p>
+      </div>
+
+      <section class="ride-hud" id="ride-hud" aria-label="Ride dashboard">
+        <div class="ride-hud-inner">
+          <div class="ride-controls" id="ride-controls" hidden>
+            <button
+              class="ride-control-button ride-control-pause"
+              id="program-pause"
+              type="button"
+              aria-label="Pause program"
+              data-state="running"
+            >
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                <rect x="6.75" y="5" width="3.75" height="14" rx="1.6" fill="currentColor" />
+                <rect x="13.5" y="5" width="3.75" height="14" rx="1.6" fill="currentColor" />
+              </svg>
+            </button>
+            <button
+              class="ride-control-button ride-control-stop"
+              id="program-stop"
+              type="button"
+              aria-label="Stop program"
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <rect x="6.5" y="6.5" width="11" height="11" rx="1.8" fill="currentColor" />
+              </svg>
+            </button>
+            <button
+              class="ride-control-button ride-control-reset"
+              id="ride-reset"
+              type="button"
+              aria-label="Reset ride stats"
+              title="Reset elapsed time, distance and calories"
+            >
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                <path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="ride-primary">
+            <article class="ride-metric ride-metric-primary" id="ride-cadence-tile">
+              <h3 class="ride-metric-label">Cadence</h3>
+              <p class="ride-metric-value">
+                <span id="ride-cadence-value">—</span><span class="ride-metric-unit">rpm</span>
+              </p>
+              <p class="ride-avg">
+                <span class="ride-avg-label">AVG</span>
+                <span class="ride-avg-value" id="ride-cadence-avg">—</span>
+                <span class="ride-avg-unit">rpm</span>
+              </p>
+              <p class="ride-feedback" id="ride-cadence-feedback" hidden></p>
+            </article>
+
+            <article class="ride-metric ride-metric-primary" id="ride-resistance-tile">
+              <h3 class="ride-metric-label">Resistance</h3>
+              <p class="ride-metric-value">
+                <span id="ride-resistance-value">—</span><span class="ride-metric-unit">/100</span>
+              </p>
+              <p class="ride-avg">
+                <span class="ride-avg-label">AVG</span>
+                <span class="ride-avg-value" id="ride-resistance-avg">—</span>
+              </p>
+              <p class="ride-feedback" id="ride-resistance-feedback" hidden></p>
+            </article>
+
+            <article class="ride-metric ride-metric-primary" id="ride-hr-tile">
+              <h3 class="ride-metric-label">Heart rate</h3>
+              <p class="ride-metric-value">
+                <span class="ride-hr-value" id="ride-hr-value">—</span><span class="ride-metric-unit">bpm</span>
+              </p>
+              <p class="ride-avg">
+                <span class="ride-avg-label">AVG</span>
+                <span class="ride-avg-value" id="ride-hr-avg">—</span>
+                <span class="ride-avg-unit">bpm</span>
+              </p>
+              <p class="ride-zone">
+                <span class="ride-zone-dot" id="ride-hr-dot"></span>
+                <span id="ride-hr-zone">No heart rate</span>
+              </p>
+            </article>
+
+            <article class="ride-metric ride-metric-primary" id="ride-time-tile">
+              <h3 class="ride-metric-label" id="ride-time-label">Elapsed</h3>
+              <p class="ride-metric-value">
+                <span id="ride-time-value">—</span><span class="ride-metric-unit" id="ride-time-unit" hidden></span>
+              </p>
+              <p class="ride-avg ride-race-time" id="ride-race-time" hidden>
+                <span class="ride-avg-label">RACE</span>
+                <span class="ride-avg-value" id="ride-race-time-value">0:00</span>
+              </p>
+            </article>
+          </div>
+
+          <div class="ride-secondary">
+            <div class="ride-metric ride-metric-secondary">
+              <span class="ride-secondary-label">Power</span>
+              <span class="ride-secondary-value"><span id="ride-power">—</span><span class="ride-secondary-unit">W</span></span>
+            </div>
+            <div class="ride-metric ride-metric-secondary">
+              <span class="ride-secondary-label">Speed</span>
+              <span class="ride-secondary-value"><span id="ride-speed">—</span><span class="ride-secondary-unit">km/h</span></span>
+              <span class="ride-avg ride-avg-secondary">
+                <span class="ride-avg-label">AVG</span>
+                <span class="ride-avg-value" id="ride-speed-avg">—</span>
+                <span class="ride-avg-unit">km/h</span>
+              </span>
+            </div>
+            <div class="ride-metric ride-metric-secondary">
+              <span class="ride-secondary-label">Distance</span>
+              <span class="ride-secondary-value"><span id="ride-distance">—</span><span class="ride-secondary-unit" id="ride-distance-unit">m</span></span>
+            </div>
+            <div class="ride-metric ride-metric-secondary">
+              <span class="ride-secondary-label">Calories</span>
+              <span class="ride-secondary-value"><span id="ride-calories">—</span><span class="ride-secondary-unit">kcal</span></span>
+              <span class="ride-avg ride-avg-secondary">
+                <span class="ride-avg-label">AVG</span>
+                <span class="ride-avg-value" id="ride-calories-avg">—</span>
+                <span class="ride-avg-unit">kcal/h</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p class="hint" id="hint"></p>
+    </main>

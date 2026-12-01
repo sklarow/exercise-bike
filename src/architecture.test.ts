@@ -15,10 +15,9 @@ const SHARED_PURE_DIRS = [
   'src/services',
 ];
 
-const FORBIDDEN_SHARED_MODULES = new Set([
-  'three',
-  '@stoprocent/noble',
-]);
+const SHARED_PURE_PREFIXES = SHARED_PURE_DIRS.map(
+  (directory) => `${ROOT.replaceAll(path.sep, '/')}/${directory}/`,
+);
 
 const FORBIDDEN_SHARED_GLOBALS = new Set([
   'window',
@@ -39,7 +38,7 @@ const UI_FORBIDDEN_IMPORT_SEGMENTS = [
   '/main',
   '/ble',
   '/mock',
-  '/road3d',
+  '/render/',
 ];
 
 const RENDER_FORBIDDEN_IMPORT_SEGMENTS = [
@@ -119,12 +118,17 @@ test('shared pure layers stay platform-free', () => {
       const source = sourceFile(file);
       for (const specifier of importsOf(source)) {
         const resolved = resolvedRelative(file, specifier);
-        if (
-          FORBIDDEN_SHARED_MODULES.has(specifier) ||
-          isBareNodeBuiltin(specifier) ||
-          (resolved !== undefined && !resolved.startsWith(`${ROOT.replaceAll(path.sep, '/')}/src/`))
+        if (!specifier.startsWith('.')) {
+          violations.push(
+            `${path.relative(ROOT, file)}: imports external package ${specifier}`,
+          );
+        } else if (
+          resolved === undefined ||
+          !SHARED_PURE_PREFIXES.some((prefix) => resolved.startsWith(prefix))
         ) {
-          violations.push(`${path.relative(ROOT, file)}: imports ${specifier}`);
+          violations.push(
+            `${path.relative(ROOT, file)}: imports outside shared layers ${specifier}`,
+          );
         }
       }
       for (const name of importedGlobals(source)) {
@@ -199,6 +203,57 @@ test('web code never imports the Node BLE adapter', () => {
       if (specifier === '@stoprocent/noble' || isBareNodeBuiltin(specifier)) {
         violations.push(`${path.relative(ROOT, file)}: imports ${specifier}`);
       }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
+test('CLI commands reach hardware through ports, not adapters', () => {
+  const violations: string[] = [];
+  const cliRoot = path.join(ROOT, 'src/cli');
+  const mainEntry = path.join(cliRoot, 'main.ts');
+  const adaptersRoot = `${ROOT.replaceAll(path.sep, '/')}/src/adapters/`;
+
+  for (const file of walk(cliRoot)) {
+    if (file === mainEntry) continue;
+    for (const specifier of importsOf(sourceFile(file))) {
+      const resolved = resolvedRelative(file, specifier);
+      if (
+        specifier === '@stoprocent/noble' ||
+        (resolved !== undefined && resolved.startsWith(adaptersRoot))
+      ) {
+        violations.push(`${path.relative(ROOT, file)}: imports ${specifier}`);
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
+test('noble imports stay inside the noble adapter', () => {
+  const violations: string[] = [];
+  const adapterRoot = `${ROOT.replaceAll(path.sep, '/')}/src/adapters/noble/`;
+
+  for (const file of walk(path.join(ROOT, 'src'))) {
+    if (file.replaceAll(path.sep, '/').startsWith(adapterRoot)) continue;
+    for (const specifier of importsOf(sourceFile(file))) {
+      if (specifier === '@stoprocent/noble') {
+        violations.push(`${path.relative(ROOT, file)}: imports ${specifier}`);
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
+test('storage, query, and cache keys come from config', () => {
+  const violations: string[] = [];
+  const configRoot = `${ROOT.replaceAll(path.sep, '/')}/web/src/config/`;
+  const keyPattern =
+    /['"]yesoul-[a-z0-9-]+['"]|['"](?:mock|demo|programSpeed)['"]/;
+
+  for (const file of walk(path.join(ROOT, 'web/src'))) {
+    if (file.replaceAll(path.sep, '/').startsWith(configRoot)) continue;
+    if (keyPattern.test(readFileSync(file, 'utf8'))) {
+      violations.push(path.relative(ROOT, file));
     }
   }
   assert.deepEqual(violations, []);
