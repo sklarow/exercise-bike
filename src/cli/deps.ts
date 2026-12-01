@@ -1,6 +1,7 @@
 import type {
   BleConnection,
   BleScanner,
+  HeartRateNotifications,
   IndoorBikeDataNotifications,
 } from '../ports/ble';
 import type { GattExplorer } from '../ports/gatt';
@@ -23,5 +24,6 @@ export interface CliDeps {
   connection: BleConnection;
   gatt: GattExplorer;
   notifications: IndoorBikeDataNotifications;
+  heartRateNotifications: HeartRateNotifications;
   runtime: CliRuntime;
 }

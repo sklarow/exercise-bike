@@ -10,53 +10,18 @@ import type {
   TelemetrySource,
 } from '../../../src/ports/telemetry-source';
 import { isWebBluetoothSupported } from '../platform/bluetooth-support';
+import {
+  findSavedDevice,
+  gattUuid,
+  listen,
+  type Cleanup,
+} from './web-bluetooth-utils';
 
-const uuid = (short: string): string =>
-  `0000${short}-${FTMS_PROTOCOL.baseUuidSuffix}`;
-
-const FTMS_SERVICE = uuid(FTMS_PROTOCOL.serviceUuid16);
-const INDOOR_BIKE_DATA = uuid(FTMS_PROTOCOL.indoorBikeDataUuid16);
-const TRAINING_STATUS = uuid(FTMS_PROTOCOL.trainingStatusUuid16);
-const BATTERY_SERVICE = uuid(FTMS_PROTOCOL.batteryServiceUuid16);
-const BATTERY_LEVEL = uuid(FTMS_PROTOCOL.batteryLevelUuid16);
-
-type Cleanup = () => void;
-
-function toBytes(view: DataView): Uint8Array {
-  return new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
-}
-
-function listen(
-  characteristic: BluetoothRemoteGATTCharacteristic,
-  handler: (bytes: Uint8Array) => void,
-): Cleanup {
-  const listener: EventListener = (event) => {
-    const value = (event.target as BluetoothRemoteGATTCharacteristic).value;
-    if (!value) return;
-    handler(toBytes(value));
-  };
-  characteristic.addEventListener('characteristicvaluechanged', listener);
-  return () =>
-    characteristic.removeEventListener(
-      'characteristicvaluechanged',
-      listener,
-    );
-}
-
-async function findSavedDevice(
-  savedId: string,
-): Promise<BluetoothDevice | undefined> {
-  const bluetooth = navigator.bluetooth as Bluetooth & {
-    getDevices?: () => Promise<BluetoothDevice[]>;
-  };
-  if (typeof bluetooth.getDevices !== 'function') return undefined;
-  try {
-    const devices = await bluetooth.getDevices();
-    return devices.find((device) => device.id === savedId);
-  } catch {
-    return undefined;
-  }
-}
+const FTMS_SERVICE = gattUuid(FTMS_PROTOCOL.serviceUuid16);
+const INDOOR_BIKE_DATA = gattUuid(FTMS_PROTOCOL.indoorBikeDataUuid16);
+const TRAINING_STATUS = gattUuid(FTMS_PROTOCOL.trainingStatusUuid16);
+const BATTERY_SERVICE = gattUuid(FTMS_PROTOCOL.batteryServiceUuid16);
+const BATTERY_LEVEL = gattUuid(FTMS_PROTOCOL.batteryLevelUuid16);
 
 /** Web Bluetooth implementation of the normalized telemetry source port. */
 export class WebBluetoothTelemetrySource implements TelemetrySource {

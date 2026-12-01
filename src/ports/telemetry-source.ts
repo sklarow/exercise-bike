@@ -28,8 +28,9 @@ export interface TelemetryConnectionInfo {
 }
 
 /**
- * Normalized telemetry source. Hardware, mock, and future heart-rate strap
- * adapters share this lifecycle and event contract.
+ * Normalized bike telemetry source. Hardware and mock bike adapters share this
+ * lifecycle. Heart-rate straps use the separate, non-terminal HeartRateSource
+ * contract in `heart-rate-source.ts`.
  */
 export interface TelemetrySource {
   connect(): Promise<TelemetryConnectionInfo>;

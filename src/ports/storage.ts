@@ -7,6 +7,9 @@ export type ThemePreference = 'light' | 'dark';
 export interface AppStorage {
   loadDeviceId(): string | undefined;
   saveDeviceId(deviceId: string): void;
+  loadHeartRateDeviceId(): string | undefined;
+  saveHeartRateDeviceId(deviceId: string): void;
+  clearHeartRateDeviceId(): void;
   loadAge(): number;
   saveAge(age: number): number;
   loadTheme(): ThemePreference | undefined;

@@ -10,10 +10,17 @@ import type {
   TelemetryEvent,
   TelemetrySource,
 } from '../ports/telemetry-source';
+import type { HeartRateProvider } from './heart-rate-controller';
 import type { SessionTracker, SessionSnapshot } from './session-tracker';
 
+export type HeartRateOrigin = 'strap' | 'bike';
+
 export interface TelemetryControllerHandlers {
-  onSnapshot(snapshot: SessionSnapshot, activity?: TelemetryActivity): void;
+  onSnapshot(
+    snapshot: SessionSnapshot,
+    activity?: TelemetryActivity,
+    heartRateOrigin?: HeartRateOrigin,
+  ): void;
   onActivity(activity: TelemetryActivity): void;
   onTrainingStatus?(status: TrainingStatus): void;
   onBattery(level: number): void;
@@ -35,6 +42,7 @@ export class TelemetryController {
   constructor(
     private readonly tracker: SessionTracker,
     private readonly handlers: TelemetryControllerHandlers,
+    private readonly heartRateProvider?: HeartRateProvider,
   ) {}
 
   get isConnected(): boolean {
@@ -77,9 +85,23 @@ export class TelemetryController {
   private handle(event: TelemetryEvent): void {
     switch (event.type) {
       case 'data': {
+        // Keep raw bike-only; the strap bpm is applied to the sample handed to
+        // the session tracker so cadence/speed smoothing and raw state keep
+        // their original data-event rate and meaning.
         this.raw = this.merge(event.data, event.clear);
-        const snapshot = this.tracker.ingest(this.raw);
-        this.handlers.onSnapshot(snapshot, event.activity);
+        const strapBpm = this.heartRateProvider?.bpm();
+        const sample =
+          strapBpm === undefined
+            ? this.raw
+            : { ...this.raw, heartRate: strapBpm };
+        const origin: HeartRateOrigin | undefined =
+          strapBpm !== undefined
+            ? 'strap'
+            : this.raw.heartRate !== undefined
+              ? 'bike'
+              : undefined;
+        const snapshot = this.tracker.ingest(sample);
+        this.handlers.onSnapshot(snapshot, event.activity, origin);
         return;
       }
       case 'activity':

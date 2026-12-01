@@ -78,6 +78,10 @@
   background: var(--warning);
 }
 
+.chip[data-state='warning'] .chip-dot {
+  background: var(--warning);
+}
+
 .header-actions {
   display: flex;
   align-items: center;

@@ -13,6 +13,7 @@ import type { WorkoutSessionView as ProgramView } from '../../../src/services/wo
 import { heartRateColor } from '../theme/zone-colors';
 import { setValue } from './dom';
 import type { RideElements } from './elements';
+import { resolveHeartRate } from './heart-rate';
 import {
   displayedDistance,
   formatDistance,
@@ -241,7 +242,7 @@ export function renderRideDashboard(
       : null,
   );
 
-  const heartRate = state.bike?.heartRate;
+  const { bpm: heartRate } = resolveHeartRate(state);
   const maxHr = state.maxHeartRate;
   if (heartRate === undefined || !Number.isFinite(heartRate)) {
     setValue(els.rideHrValue, '—');

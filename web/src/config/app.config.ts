@@ -1,6 +1,7 @@
 /** Browser-only application keys and query parameters. */
 export const STORAGE_KEYS = {
   deviceId: 'yesoul-device-id',
+  heartRateDeviceId: 'yesoul-hr-device-id',
   age: 'yesoul-age',
   theme: 'yesoul-theme',
 } as const;

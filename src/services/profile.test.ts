@@ -9,6 +9,7 @@ import { ProfileService } from './profile';
 
 class MemoryStorage implements AppStorage {
   deviceId?: string;
+  heartRateDeviceId?: string;
   age = 35;
   theme?: ThemePreference;
   ageReads = 0;
@@ -18,6 +19,15 @@ class MemoryStorage implements AppStorage {
   }
   saveDeviceId(deviceId: string): void {
     this.deviceId = deviceId;
+  }
+  loadHeartRateDeviceId(): string | undefined {
+    return this.heartRateDeviceId;
+  }
+  saveHeartRateDeviceId(deviceId: string): void {
+    this.heartRateDeviceId = deviceId;
+  }
+  clearHeartRateDeviceId(): void {
+    this.heartRateDeviceId = undefined;
   }
   loadAge(): number {
     this.ageReads += 1;

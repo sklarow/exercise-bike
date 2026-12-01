@@ -20,3 +20,18 @@ export const DEVICE_CONFIG = {
     starScore: 80,
   },
 } as const;
+
+/** Heart-rate strap identity/ranking policy, separate from the bike. */
+export const HEART_RATE_DEVICE_CONFIG = {
+  namePattern: /polar|h9|h10/i,
+  webNamePrefixes: ['Polar'],
+  defaultDeviceName: 'Polar H9',
+  /** Polar Electro Oy Bluetooth company id. */
+  companyId: 107,
+  ranking: {
+    heartRateService: 100,
+    polarName: 50,
+    company: 30,
+    minScore: 1,
+  },
+} as const;

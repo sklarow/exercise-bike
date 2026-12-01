@@ -1,9 +1,9 @@
 # Yesoul S3 BLE telemetry PoC
 
-Read-only proof of concept that talks directly to a Yesoul S3 indoor bike over Bluetooth LE, without the vendor app. Two ways to use it:
+Read-only proof of concept that talks directly to a Yesoul S3 indoor bike and an optional Polar H9 chest strap over Bluetooth LE, without the vendor app. Two ways to use it:
 
-- **CLI (macOS)** — find the bike, dump its full GATT profile, and stream decoded telemetry to the terminal.
-- **Web dashboard (Android / Chrome)** — a glanceable phone or tablet dashboard that connects to the bike directly via Web Bluetooth. No backend, no Mac required while riding.
+- **CLI (macOS)** — find the bike or strap, dump a full GATT profile, and stream decoded bike telemetry or heart rate to the terminal.
+- **Web dashboard (Android / Chrome)** — a glanceable phone or tablet dashboard that connects to the bike and strap directly via Web Bluetooth. No backend, no Mac required while riding.
 
 ## What the research found
 
@@ -55,6 +55,21 @@ Consequences:
 - `0xD18D2C10-C44C-11E8-A355-529269FB1459` is Huawei's "Fitness Extension Data" write channel. Per [Huawei's documentation](https://developer.huawei.com/consumer/en/doc/HMSCore-Guides-V5/extension-data-0000001050145332-V5), it carries phone-side heart rate, calories, and step count to the machine's display; on treadmills it also carries an unlock code. Nothing here needs it.
 - Service `0xFAB0` (write/notify characteristics, unidentified) remains unknown.
 
+### Polar H9 chest strap (tested)
+
+The dashboard can run a Polar H9 alongside the bike. On the tested unit:
+
+| Field | Value |
+|---|---|
+| Heart Rate service | `0x180D`; Measurement `0x2A37` (notify), Body Sensor Location `0x2A38` = `Chest` |
+| Battery service (`0x180F`) | present; 100% when dumped |
+| Manufacturer / model | `Polar Electro Oy` / `H9` |
+| Firmware / software | `5.0.0` / `1.2.1` |
+| Extra services | Polar `0xFEEE` and an unknown `0x6217…` vendor service; not needed for HR |
+| Measurement fields | bpm + RR intervals observed; sensor-contact bits are not set by this unit |
+
+The strap and bike connect independently: the bike accepts one central connection (close the YESOUL app), while the H9 can stream to the dashboard at the same time. The strap allows one connection too, so close Polar Flow or a watch first.
+
 ### The key quirk: two alternating packet types
 
 Neither packet contains everything, so the decoder merges the latest of each into one state.
@@ -95,6 +110,19 @@ Flags are uint16 little-endian. Bit 0 is inverted — speed is present when bit 
 
 Resistance being sint16 rather than uint8 is verified against the captured packets: with uint8 the power value lands at the wrong offset.
 
+### Heart Rate Measurement (0x2A37)
+
+A single flags byte, then fields in order:
+
+| Flag bit | Field | Encoding |
+|---|---|---|
+| 0 | HR value width | 0 = uint8 bpm, 1 = uint16 bpm |
+| 1–2 | Sensor contact | 0 = unsupported, 1 = supported/not detected, 2 or 3 = detected |
+| 3 | Energy Expended | uint16, **kilojoules** |
+| 4 | RR intervals | one or more uint16 in **1/1024 s**, converted to ms |
+
+Reserved bits 5–7 are ignored. The dashboard parses RR intervals and energy for future use but displays bpm only. It treats no-contact, stale readings (over 3 s), and implausible bpm as "no reading"; the bike session continues and the road falls back to its cadence rainbow.
+
 ## Setup
 
 Requires Node 18+ (developed on Node 24). The CLI needs macOS (CoreBluetooth via noble); the web dashboard is static and runs in Chrome/Edge on Android or desktop. Dependencies are prebuilt — no compilation.
@@ -110,18 +138,19 @@ The first CLI run triggers a macOS Bluetooth permission prompt for your terminal
 ## Usage
 
 ```bash
-npm run scan                 # list nearby BLE devices and flag the bike
+npm run scan                 # list nearby BLE devices and flag the bike/strap
 npm run dump                 # connect and print the full GATT tree
-npm run live                 # stream decoded telemetry
+npm run live                 # stream decoded bike telemetry
+npm run hr                   # stream decoded heart-rate strap data
 ```
 
 All commands accept `--name <substring>` (pick a device by advertised name) and `--timeout <seconds>` (scan duration, default 10).
 
-`live` also accepts:
+`live` and `hr` also accept:
 
 - `--json` — one JSON object per notification, including raw hex. Ideal for capture:
   ```bash
-  mkdir -p logs && npm run live -- --json | tee logs/session.jsonl
+  mkdir -p logs && npm run hr -- --json | tee logs/heart-rate.jsonl
   ```
 - `--raw` — append packet hex to each human-readable line.
 
@@ -131,9 +160,15 @@ Example `live` output:
 [18:04:12.3]   25.82 km/h    68 rpm    107 W     246 m     4 kcal  res  53  t 0:53
 ```
 
+Example `hr` output:
+
+```
+[21:52:55.1]  74 bpm  contact n/a  RR 779.3, 774.4 ms
+```
+
 ## Web dashboard (Android / Chrome)
 
-`web/` is a static single-page dashboard that connects to the bike directly with Web Bluetooth — no server, no backend. The tablet talks to the bike itself.
+`web/` is a static single-page dashboard that connects to the bike and an optional Polar H9 chest strap directly with Web Bluetooth — no server, no backend. The tablet talks to the devices itself.
 
 ```bash
 npm run web:dev      # local dev server (Vite prints the URL)
@@ -143,7 +178,7 @@ npm run web:preview  # serve the production build locally
 
 The app opens on the **Ride** view. The **Metrics** view, opened from the menu, shows **Power** as the hero figure, then Cadence, Speed, Resistance (with a meter), Elapsed, Distance, and Calories. A status dot on the top-left menu button reflects the connection, and the activity chip flips to **Idle** when the bike auto-pauses, so frozen totals aren't mistaken for a bug. It reconnects without the device chooser after the first grant, and keeps the screen awake while connected.
 
-The top-left **hamburger menu** is a touch-first app launcher: connection/activity status and battery at the top, then large square cards for **Ride / Programs / Metrics** and **Appearance**, with a full-width **Connect** button below. There is no title bar. That keeps the top of the page for telemetry and program guidance instead of permanent chrome: only the menu button (and, in mock mode, the Sim pill at the top right) floats there.
+The top-left **hamburger menu** is a touch-first app launcher: bike/strap status and battery at the top, then large square cards for **Ride / Programs / Metrics** and **Appearance**, with a full-width **Connect** button and a separate **Connect strap** button below. There is no title bar. That keeps the top of the page for telemetry and program guidance instead of permanent chrome: only the menu button (and, in mock mode, the Sim pill at the top right) floats there.
 
 ### Ride view
 
@@ -153,7 +188,7 @@ A compact **AVG** line sits below **cadence, resistance, heart rate, speed and c
 
 The **phase clock sits centered at the top** — `Phase: <name>`, the current targets, and a big, just-the-number countdown. Timed programs show cadence and resistance; distance programs show only the resistance target and a metres/kilometres countdown. On each new phase after the first, the title slides in and the countdown glows violet for the opening cue window (10 seconds timed, 50 metres distance); the last 10 seconds / 50 metres blink red. Timed programs also show a neon-purple **Adjust your cadence and resistance** cue; distance programs keep the cue suppressed and rely on the target plus the blocked or free-transition note. A transparent **Material 3-style deck floats at the bottom** with no panel or outline: the primary row is **cadence, resistance, heart rate, and Program left** ( **Distance left** plus a small **RACE** clock for distance programs); the secondary row is power, speed, distance, and calories at equal size. Both rows sit in a centered band with centered values, so they stay clear of the road edges. Resistance feedback sits right under the value as a compact chip — green on target, amber and blinking out of range; timed programs also show cadence feedback, while distance programs leave cadence as plain telemetry. The heart-rate number takes its five-zone colour. Large icon-only Pause/Stop controls sit at the top right (the Sim pill moves just below them); the pause icon stays a pause icon and blinks red while paused. In free ride, a **Reset** control replaces them; it asks for confirmation, then zeroes the app's elapsed time, distance, and calories and restarts the distance-based road trip. These are display-session counters — the bike's own totals are never written. **Stop asks for confirmation** before discarding progress. Milestone signs appear every 500 m, hung over the center of the road between their two marker poles; larger markers mark 1 km and 10 km, and their labels keep count across track loops.
 
-The neon palette follows the five heart-rate zones (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and the glow beats at the current heart rate, with stronger modulation at higher intensity. Without a heart-rate signal, the road edges, poles, streaks, and horizon sweep through a rainbow whose hue advances with pedal revolutions: it quickens with cadence and freezes when you stop. The mock panel drives this today; the Polar H9 will feed the same value.
+The neon palette follows the five heart-rate zones (zone 1 light blue, 2 green, 3 yellow, 4 orange, 5 red) and the glow beats at the current heart rate, with stronger modulation at higher intensity. Without a heart-rate signal, the road edges, poles, streaks, and horizon sweep through a rainbow whose hue advances with pedal revolutions: it quickens with cadence and freezes when you stop. The Polar H9 chest strap feeds this value; `?mock=1` can simulate a strap when no hardware is present. Strap connection, contact, battery, and errors live in the menu, not the ride HUD.
 
 The scene is a lazy-loaded Three.js chunk; after the first visit the service worker caches it for later rides.
 
@@ -182,15 +217,17 @@ For quick testing, append `?programSpeed=30` to scale the Initial Adjustment and
 
 The metrics view has an age setting. Max heart rate uses **MHR = 220 − age**, stored locally, and the five zones use the standard 50/60/70/80/90% bands. The age drives the zone readout, the ride-deck heart-rate tile, and the ride palette.
 
+The heart-rate source is the **Polar H9 chest strap**, paired separately from the bike with **Connect strap**. The app remembers the strap and later reconnects without the chooser. The strap can connect before, during, or after a ride; connecting or dropping it never resets ride stats. HR remains visible even when the bike is off or disconnected (ride metrics still need the bike). If the strap drops, loses contact, or goes quiet for 3 seconds, the bike session continues and HR clears or falls back to any bike-reported value. **Strap pairing help** in the menu covers wetting the pads, one-connection apps, and pairing a different strap or forgetting a saved one.
+
 ### Simulation mode
 
-Append `?mock=1` to the URL to open a simulation panel (reopened from the **Sim** pill at the top right, under the ride's Pause/Stop controls) with sliders for cadence, power, resistance, and heart rate, plus a **Heart-rate sensor** toggle, idle, and auto-vary modes. Uncheck the sensor to exercise the no-strap UI and the cadence rainbow. It feeds the same state as live BLE data, so every view — including the road — can be exercised without a workout, and it shows the current heart-rate zone. The menu shows the **Simulated** connection chip; **Connect** there stops the simulation and connects the real bike.
+Append `?mock=1` to the URL to open a simulation panel (reopened from the **Sim** pill at the top right, under the ride's Pause/Stop controls) with sliders for cadence, power, resistance, and heart rate, plus **Bike HR sensor** and **Chest strap (overrides bike HR)** toggles, idle, and auto-vary modes. The simulated strap exercises the real merge path; uncheck it to fall back to simulated bike HR, and uncheck both to exercise the no-heart-rate UI and the cadence rainbow. It feeds the same state as live BLE data, so every view — including the road — can be exercised without hardware, and it shows the current heart-rate zone. The menu shows the **Simulated** and **Strap simulated** chips; **Connect** there stops the simulation and connects the real bike.
 
 ### Install on the tablet (PWA)
 
 The deployed dashboard is an installable **Progressive Web App**. On the tablet's Chrome, open the site, then use Chrome's **Install app** action (⋮ menu or the install icon in the address bar). The app menu also has an **Install app** button: when Chrome offers its native prompt it opens that; otherwise it shows the install steps (including the Incognito warning) and, on Android, an **Open this page in Chrome** link. Launch the installed app from the home screen and it opens **standalone — no address bar** — with the status bar and safe areas accounted for.
 
-- Web Bluetooth works inside the installed app; grant **Nearby devices** when prompted.
+- Web Bluetooth works inside the installed app; grant **Nearby devices** when prompted. The bike and chest strap are two independent devices, each with its own chooser/permission.
 - A build-generated service worker caches the app shell, hashed assets, and install icons in production builds. After the first online load, the interface can open with no network — useful if Wi-Fi drops while the bike is still connected over Bluetooth. The cache name is derived from the emitted bundle, so a new deploy replaces the old cache on the next online load.
 - The install option only appears on HTTPS (or localhost in a production preview). It is not shown when the app is already installed.
 
@@ -207,7 +244,8 @@ Requirements and notes:
 - The page must be served over **HTTPS or localhost**; a LAN IP over plain HTTP will not expose the API.
 - On Android 12+ grant the **Nearby devices** permission; on older versions, Location must be on for BLE scanning.
 - The bike accepts one connection at a time — close the YESOUL app first.
-- Pedal once to wake the bike before tapping Connect.
+- The Polar H9 accepts one connection too — close Polar Flow or any watch paired to it before tapping **Connect strap**.
+- Pedal once to wake the bike before tapping Connect. Wear the strap with moist electrode pads; it advertises only when active.
 
 ### Hosting
 
@@ -215,40 +253,47 @@ Requirements and notes:
 
 ## Recommended first run
 
-1. `npm test` — confirms the decoder against the Yesoul S3 packet fixtures.
-2. `npm run scan` — look for an entry named `YESOUL*` or `YS_G1_*`. Pedal once if nothing shows.
+1. `npm test` — confirms the decoders against the Yesoul S3 and heart-rate fixtures.
+2. `npm run scan` — look for an entry named `YESOUL*` or `YS_G1_*`, plus a heart-rate strap candidate. Pedal once if the bike doesn't show.
 3. `npm run dump` — save the output. This is the authoritative profile of the unit: services, firmware strings, FTMS feature bits, supported ranges, and whether the legacy `0xFFF0` service exists.
 4. `npm run live` — pedal and compare against the bike's own console. Turn the resistance knob and watch the reported value change.
+5. `npm run hr` — wear the Polar H9 with moist pads and confirm bpm/RR output. `npm run hr -- --json` captures the raw fields.
+6. In the dashboard, tap **Connect** for the bike, then **Connect strap** for the H9. Verify the HR tile, then unclip or remove the strap and confirm the ride continues with no HR.
 
 ## Troubleshooting
 
 | Symptom | Cause / fix |
 |---|---|
-| `No BLE devices found` | Bike asleep (pedal once), or Bluetooth is off |
+| `No BLE devices found` | Bike asleep (pedal once), strap not worn, or Bluetooth is off |
 | `No Yesoul bike found` | The YESOUL phone app holds the single BLE connection — force-quit it |
+| `No heart-rate strap found` | Wet the electrode pads and wear the H9; close Polar Flow or any watch using it; or pass `--name Polar` |
+| `Multiple FTMS devices found` / `Multiple heart-rate straps found` | Pass `--name <substring>` |
+| Strap connect fails in Chrome | Canceled chooser, strap already connected elsewhere, or another app holds it; bring it back to the charger/strap and retry |
+| HR tile says `No heart rate` | Strap not paired, no chest contact, stale (>3 s), or no reading yet; check **Strap pairing help** in the menu |
+| Saved strap is missing after a browser permission reset | Open **Strap pairing help → Pair a different strap** |
 | `Bluetooth access denied` | Enable your terminal under System Settings → Privacy & Security → Bluetooth |
 | FTMS service not found | Run `npm run dump`. If the unit only exposes `0xFFF0`, it uses the legacy protocol — port `yesoulbike.cpp` from qdomyos-zwift |
-| Multiple FTMS devices found | Pass `--name <substring>` |
 
 ## Notes on macOS BLE
 
 - macOS identifies peripherals by a host-specific UUID, not a MAC address; `peripheral.id` is that UUID.
-- CoreBluetooth returns an empty `advertisement.serviceUuids` for every device. Detection therefore uses the advertised name and manufacturer data first, then falls back to a **service-filtered scan** for FTMS `0x1826`, which lets CoreBluetooth do the matching.
-- Manufacturer data is available — the scan output prints the company id (Yesoul's legacy id is `0x027D`).
+- CoreBluetooth returns an empty `advertisement.serviceUuids` for every device. Detection therefore uses the advertised name and manufacturer data first, then falls back to a **service-filtered scan** — FTMS `0x1826` for the bike and Heart Rate `0x180D` for the strap — which lets CoreBluetooth do the matching.
+- Manufacturer data is available — the scan output prints the company id (Yesoul's legacy id is `0x027D`, Polar Electro's is `0x006B`).
+- The tested Polar H9 advertises its name (`Polar H9 E315882B`) and services `180d`/`feee` when worn; `npm run hr` uses the service-filtered fallback if a plain scan misses it.
 
 ## Architecture
 
-The codebase is layered so the tested protocol/workout core stays platform-free and the browser and Node runtimes can evolve separately. See `docs/adr/001-layered-architecture-and-theme-tokens.md` for the rationale.
+The codebase is layered so the tested protocol/workout core stays platform-free and the browser and Node runtimes can evolve separately. See `docs/adr/001-layered-architecture-and-theme-tokens.md` for the layering/token rationale and `docs/adr/002-dual-ble-heart-rate-strap.md` for the two-device heart-rate merge.
 
 | Layer | Location | Rule |
 |---|---|---|
 | Configuration | `src/config`, `web/src/config` | Typed, immutable policy: protocol UUIDs/scales, telemetry windows, workout tolerances, storage/query keys, render budgets, PWA identity. No DOM or Node access. |
 | Pure helpers | `src/format` | Formatting, numeric/range helpers, UUID normalization. May depend on config only. |
 | Domain | `src/domain` | Pure FTMS decoding, telemetry merge, metrics, workout catalog/phase/targets/scoring, grade math. No browser, Node, or Three.js imports. |
-| Ports | `src/ports` | Small interfaces for clock, telemetry source, storage, BLE scanning/connection, and GATT exploration. No implementations. |
-| Services | `src/services` | Session tracking, workout sessions, profiles, device ranking. Injected clock/ports; no DOM or hardware. |
-| Adapters | `src/adapters/noble`, `web/src/adapters` | Concrete BLE/storage implementations. No UI imports. |
-| CLI | `src/cli` | Pure options, command registry, and presenters; `src/cli/main.ts` is the only Node composition root. Commands reach hardware only through ports. |
+| Ports | `src/ports` | Small interfaces for clock, telemetry source, heart-rate source, storage, BLE scanning/connection, and GATT exploration. No implementations. |
+| Services | `src/services` | Session tracking, workout sessions, heart-rate controller/freshness, profiles, device ranking. Injected clock/ports; no DOM or hardware. |
+| Adapters | `src/adapters/noble`, `web/src/adapters` | Concrete bike/strap BLE, mock, and storage implementations. No UI imports. |
+| CLI | `src/cli` | Pure options, command registry, and presenters (`scan`, `dump`, `live`, `hr`); `src/cli/main.ts` is the only Node composition root. Commands reach hardware only through ports. |
 | Web app | `web/src/app`, `web/src/state`, `web/src/platform`, `web/src/theme` | Composition, typed store, browser platform services, and the theme bridge/controller. |
 | UI | `web/src/ui` | Views, templates, dialogs, and presenters. No hardware adapters or render imports. |
 | Render | `web/src/render` | Renderer port/host, Three.js features, and canvas effects. No UI, app, or adapter imports. |
@@ -272,7 +317,7 @@ npm run web:dev     # dashboard on the Vite dev server
 npm run web:preview # production build; test install and offline here
 ```
 
-Browser behavior is verified with the `playwright-cli` skill (never Playwright packages): use `?mock=1` for simulated telemetry, `?programSpeed=100` to reach a program finish quickly, and exercise menus/dialogs/focus plus the production preview offline after the service worker takes control. Real-hardware CLI checks (`npm run scan`, `dump`, `live`) require the bike and are run manually.
+Browser behavior is verified with the `playwright-cli` skill (never Playwright packages): use `?mock=1` for simulated bike and strap telemetry, `?programSpeed=100` to reach a program finish quickly, and exercise menus/dialogs/focus plus the production preview offline after the service worker takes control. Real-hardware CLI checks (`npm run scan`, `dump`, `live`, `hr`) require the bike/strap and are run manually.
 
 ## Project layout
 
@@ -281,14 +326,15 @@ src/                         # shared, runtime-neutral code
   config/                    typed protocol/device/telemetry/workout/HR/grade/CLI policy
   domain/
     telemetry/               FTMS decode, merge, types, packet fixtures
+    heart-rate/              0x2A37 decoder, types, body-sensor location
     metrics/                 heart-rate zones, rolling/session averages
     workout/                 catalog, phases, targets, scoring, types
     elevation/               resistance -> grade and camera-relative lift
   format/                    duration/distance/workout/range/numeric/UUID/byte helpers
-  ports/                     clock, telemetry source, storage, BLE/GATT contracts
-  services/                  session tracker, workout session, profile, device ranking
-  adapters/noble/            noble scanner/connection/GATT reader + peripheral registry
-  cli/                       options, command registry, presenters, Node composition
+  ports/                     clock, telemetry/heart-rate sources, storage, BLE/GATT contracts
+  services/                  session tracker, workout session, heart-rate controller, profile, ranking
+  adapters/noble/            noble scanner/connection/GATT/heart-rate reader + registry
+  cli/                       options, commands (scan/dump/live/hr), presenters, Node composition
   platform/async.ts          timeout/delay helpers for the Node adapter
   index.ts                   CLI entry (calls the CLI composition root)
   config.test.ts             config invariants
@@ -299,8 +345,8 @@ web/
   index.html                 minimal shell (templates mount into #app-root)
   src/
     main.ts                  browser composition root
-    adapters/                Web Bluetooth, mock telemetry source, local storage
-    app/                     telemetry source factory
+    adapters/                Web Bluetooth bike/strap, mock bike/strap, local storage
+    app/                     telemetry and heart-rate source factories
     config/                  app/simulation/render/UI/PWA config
     platform/                clock, Bluetooth support, PWA platform
     pwa/                     build-time manifest/service-worker/token generators
@@ -311,7 +357,7 @@ web/
       effects/               confetti + shared RAF/canvas/motion primitives
     state/                   typed store
     theme/                   token names, runtime bridge, controller, zone colours
-    ui/                      views, dialogs, templates, program presenters
+    ui/                      views, strap controls, dialogs, templates, program presenters
     styles/                  tokens.css + layered base/layout/components/views/motion CSS
   public/                    favicon and PWA icons (manifest and service worker are generated)
 
@@ -322,4 +368,4 @@ vite.config.mts              web build + PWA generation
 
 ## Out of scope
 
-Electronic resistance control (the S3 knob is manual), Zwift bridging, custom/imported programs and a program editor, saved distance-program best times/leaderboards, audio cues and RPM-synced music, HR-driven program targets, workout recording/export, charts, and heart-rate strap pairing. The decoders in `src/domain/telemetry` and the workout model in `src/domain/workout` are the reusable cores for those.
+Electronic resistance control (the S3 knob is manual), Zwift bridging, custom/imported programs and a program editor, saved distance-program best times/leaderboards, audio cues and RPM-synced music, HR-driven program targets, HRV analysis/display, workout recording/export, and charts. The decoders in `src/domain/telemetry`/`src/domain/heart-rate` and the workout model in `src/domain/workout` are the reusable cores for those.

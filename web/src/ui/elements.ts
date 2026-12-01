@@ -9,6 +9,19 @@ export interface ShellElements {
   activityChip: HTMLElement;
   activityText: HTMLElement;
   battery: HTMLElement;
+  strapChip: HTMLElement;
+  strapText: HTMLElement;
+  strapBattery: HTMLElement;
+  strapButton: HTMLButtonElement;
+  strapLabel: HTMLElement;
+  strapNote: HTMLElement;
+  strapError: HTMLElement;
+  strapHelpButton: HTMLButtonElement;
+  strapHelp: HTMLElement;
+  strapHelpClose: HTMLButtonElement;
+  strapPairNew: HTMLButtonElement;
+  strapForget: HTMLButtonElement;
+  strapLive: HTMLElement;
   connectButton: HTMLButtonElement;
   connectLabel: HTMLElement;
   installButton: HTMLButtonElement;
@@ -168,6 +181,19 @@ export function getElements(): AppElements {
       activityChip: byId('activity-chip'),
       activityText: byId('activity-text'),
       battery: byId('battery'),
+      strapChip: byId('strap-chip'),
+      strapText: byId('strap-text'),
+      strapBattery: byId('strap-battery'),
+      strapButton: byId<HTMLButtonElement>('strap-button'),
+      strapLabel: byId('strap-label'),
+      strapNote: byId('strap-note'),
+      strapError: byId('strap-error'),
+      strapHelpButton: byId<HTMLButtonElement>('strap-help-button'),
+      strapHelp: byId('strap-help'),
+      strapHelpClose: byId<HTMLButtonElement>('strap-help-close'),
+      strapPairNew: byId<HTMLButtonElement>('strap-pair-new'),
+      strapForget: byId<HTMLButtonElement>('strap-forget'),
+      strapLive: byId('strap-live'),
       connectButton: byId<HTMLButtonElement>('connect-button'),
       connectLabel: byId('connect-label'),
       installButton: byId<HTMLButtonElement>('install-button'),

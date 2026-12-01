@@ -8,6 +8,7 @@
     "scan": "tsx src/index.ts scan",
     "dump": "tsx src/index.ts dump",
     "live": "tsx src/index.ts live",
+    "hr": "tsx src/index.ts hr",
     "test": "node --import tsx --test 'src/**/*.test.ts' 'web/src/**/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "typecheck:web": "tsc -p web/tsconfig.json --noEmit",

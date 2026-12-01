@@ -9,6 +9,7 @@ import { STORAGE_KEYS } from '../config/app.config';
 interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem(key: string): void;
 }
 
 function read(storage: StorageLike, key: string): string | null {
@@ -27,6 +28,14 @@ function write(storage: StorageLike, key: string, value: string): void {
   }
 }
 
+function remove(storage: StorageLike, key: string): void {
+  try {
+    storage.removeItem(key);
+  } catch {
+    // Preferences are best-effort in privacy-restricted browsers.
+  }
+}
+
 /** localStorage-backed implementation of the typed preferences port. */
 export class LocalStorageAppStorage implements AppStorage {
   constructor(private readonly storage: StorageLike) {}
@@ -38,6 +47,19 @@ export class LocalStorageAppStorage implements AppStorage {
 
   saveDeviceId(deviceId: string): void {
     write(this.storage, STORAGE_KEYS.deviceId, deviceId);
+  }
+
+  loadHeartRateDeviceId(): string | undefined {
+    const value = read(this.storage, STORAGE_KEYS.heartRateDeviceId)?.trim();
+    return value ? value : undefined;
+  }
+
+  saveHeartRateDeviceId(deviceId: string): void {
+    write(this.storage, STORAGE_KEYS.heartRateDeviceId, deviceId);
+  }
+
+  clearHeartRateDeviceId(): void {
+    remove(this.storage, STORAGE_KEYS.heartRateDeviceId);
   }
 
   loadAge(): number {

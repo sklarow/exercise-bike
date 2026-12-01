@@ -16,6 +16,7 @@ export function createCliDeps(): CliDeps {
     connection,
     gatt: new NobleGattReader(registry),
     notifications: connection,
+    heartRateNotifications: connection,
     runtime: createNodeRuntime(),
   };
 }

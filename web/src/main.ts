@@ -15,14 +15,21 @@ import {
   type SessionSnapshot,
 } from '../../src/services/session-tracker';
 import { ProfileService } from '../../src/services/profile';
-import { TelemetryController } from '../../src/services/telemetry-controller';
+import { HeartRateController } from '../../src/services/heart-rate-controller';
+import {
+  TelemetryController,
+  type HeartRateOrigin,
+} from '../../src/services/telemetry-controller';
 import {
   WorkoutSession,
   type WorkoutSessionView,
   type WorkoutStatus,
 } from '../../src/services/workout-session';
 import { createLocalStorageAppStorage } from './adapters/local-storage';
-import { createTelemetrySource } from './app/telemetry-source-factory';
+import {
+  createHeartRateSource,
+  createTelemetrySource,
+} from './app/telemetry-source-factory';
 import { startConfetti } from './render/effects/confetti';
 import { RideSceneHost } from './render/host';
 import { APP_CONFIG, QUERY_PARAMS } from './config/app.config';
@@ -33,10 +40,12 @@ import { Store } from './state/store';
 import { ThemeController } from './theme/controller';
 import { render } from './ui/index';
 import { getElements } from './ui/elements';
+import { resolveHeartRate } from './ui/heart-rate';
 import {
   initProfile,
   renderHint,
   setConnectButton,
+  setStrapButton,
   updateThemeButtonLabel,
 } from './ui/shell-view';
 import { DialogController } from './ui/dialogs/dialog-controller';
@@ -73,6 +82,7 @@ const programSpeed =
     ? rawProgramSpeed
     : APP_CONFIG.defaultProgramSpeed;
 
+const savedHeartRateDeviceId = appStorage.loadHeartRateDeviceId();
 const viewStore = new Store<ViewState>({
   connection: 'disconnected',
   activity: 'unknown',
@@ -80,6 +90,10 @@ const viewStore = new Store<ViewState>({
   unsupported: !supported,
   maxHeartRate: maxHeartRate(profile.getAge()),
   savedDevice: appStorage.loadDeviceId() !== undefined,
+  strap: {
+    connection: 'disconnected',
+    saved: savedHeartRateDeviceId !== undefined,
+  },
 });
 const view = (): ViewState => viewStore.get();
 viewStore.subscribe(() => refresh());
@@ -98,19 +112,98 @@ const programPlayer = new WorkoutSession(
   programSpeed,
 );
 
-const telemetry = new TelemetryController(sessionTracker, {
-  onSnapshot: (snapshot, activity) => applySession(snapshot, activity),
-  onActivity: (activity) => {
-    update({ activity });
-    programPlayer.setActive(isActivityActive());
+const heartRate = new HeartRateController(browserClock, {
+  onStateChange: (connection) => {
+    const strap = view().strap ?? { connection: 'disconnected' as const };
+    update({
+      strap: {
+        ...strap,
+        connection,
+        ...(connection === 'connected' ? {} : { bpm: undefined }),
+      },
+    });
+    if (connection === 'connected') {
+      announceStrap('Chest strap connected.');
+    } else if (connection === 'disconnected') {
+      announceStrap('Chest strap disconnected.');
+    }
   },
-  onBattery: (level) => update({ battery: level }),
-  onDisconnected: () => handleTelemetryDisconnected(),
+  onSample: (sample) => {
+    const strap = view().strap;
+    if (!strap) return;
+    if (sample.contact !== strap.contact) {
+      if (sample.contact === 'no-contact') {
+        announceStrap(
+          'Chest strap lost contact. Wet the pads and adjust the strap.',
+        );
+      } else if (sample.contact === 'contact') {
+        announceStrap('Chest strap contact restored.');
+      }
+    }
+    update({
+      strap: {
+        ...strap,
+        contact: sample.contact,
+        bpm: heartRate.bpm(),
+      },
+    });
+    // Keep the HUD/renderer alive when the strap is the only HR source.
+    feedRideScene();
+  },
+  onBattery: (level) => {
+    const strap = view().strap;
+    if (strap) update({ strap: { ...strap, battery: level } });
+  },
+  onDisconnected: () => {
+    const strap = view().strap;
+    if (!strap) return;
+    update({
+      strap: {
+        ...strap,
+        connection: 'disconnected',
+        bpm: undefined,
+        contact: undefined,
+      },
+      heartRateOrigin: undefined,
+    });
+  },
   onDiagnostic: (message, error) => console.info(message, error),
-  onError: (error, fatal) => {
-    console.warn(error);
-    if (fatal) update({ error: errorMessage(error) });
+  onError: (error) => {
+    const strap = view().strap;
+    if (strap) {
+      update({ strap: { ...strap, error: errorMessage(error) } });
+    }
   },
+});
+
+const telemetry = new TelemetryController(
+  sessionTracker,
+  {
+    onSnapshot: (snapshot, activity, origin) =>
+      applySession(snapshot, activity, origin),
+    onActivity: (activity) => {
+      update({ activity });
+      programPlayer.setActive(isActivityActive());
+    },
+    onBattery: (level) => update({ battery: level }),
+    onDisconnected: () => handleTelemetryDisconnected(),
+    onDiagnostic: (message, error) => console.info(message, error),
+    onError: (error, fatal) => {
+      console.warn(error);
+      if (fatal) update({ error: errorMessage(error) });
+    },
+  },
+  heartRate,
+);
+
+// Clear a stale strap preview even when no bike packets are arriving.
+browserClock.every(1_000, () => {
+  const strap = view().strap;
+  if (!strap || strap.connection !== 'connected') return;
+  const bpm = heartRate.bpm();
+  if (strap.bpm === bpm) return;
+  update({ strap: { ...strap, bpm } });
+  feedRideScene();
 });
 
 initProfile(els.metrics, profile, (maxHr) => update({ maxHeartRate: maxHr }));
@@ -134,10 +227,15 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function announceStrap(message: string): void {
+  els.shell.strapLive.textContent = message;
+}
+
 function refresh(): void {
   const state = view();
   render(els, state);
   setConnectButton(els.shell, state);
+  setStrapButton(els.shell, state);
   renderHint(els.shell, state);
 }
 
@@ -160,8 +258,33 @@ function closeInstallHelp(restoreFocus = true): void {
   els.shell.installButton.setAttribute('aria-expanded', 'false');
 }
 
+function closeStrapHelp(restoreFocus = true): void {
+  if (!els.shell.strapHelp.hidden) {
+    dialogs.close(els.shell.strapHelp, restoreFocus);
+  }
+  els.shell.strapHelp.hidden = true;
+  els.shell.strapHelpButton.setAttribute('aria-expanded', 'false');
+}
+
+function setStrapHelpOpen(open: boolean): void {
+  if (!open) {
+    closeStrapHelp(true);
+    return;
+  }
+  if (!els.shell.strapHelp.hidden) return;
+  els.shell.strapHelpButton.setAttribute('aria-expanded', 'true');
+  dialogs.show({
+    element: els.shell.strapHelp,
+    initialFocus: els.shell.strapHelpClose,
+    returnFocus: els.shell.strapHelpButton,
+    onClose: () => closeStrapHelp(false),
+  });
+  els.shell.strapHelp.scrollIntoView({ block: 'start' });
+}
+
 function finalizeMenuClosed(): void {
   closeInstallHelp(false);
+  closeStrapHelp(false);
   els.shell.menuPanel.hidden = true;
   els.shell.menuBackdrop.hidden = true;
   els.shell.menuToggle.setAttribute('aria-expanded', 'false');
@@ -211,13 +334,20 @@ function feedRideGrade(): void {
   rideScene?.setGrade(currentRideGrade());
 }
 
+function effectiveHeartRate(): number | undefined {
+  return resolveHeartRate(view()).bpm;
+}
+
 function feedRideScene(): void {
   rideScene?.setMotion(
     view().bike?.instantaneousSpeed ?? 0,
     view().bike?.instantaneousCadence ?? 0,
     view().bike?.totalDistance,
   );
-  rideScene?.setHeartRate(view().bike?.heartRate, maxHeartRate(profile.getAge()));
+  rideScene?.setHeartRate(
+    effectiveHeartRate(),
+    maxHeartRate(profile.getAge()),
+  );
   feedRideGrade();
 }
 
@@ -228,10 +358,12 @@ function resetRideScene(): void {
 function applySession(
   snapshot: SessionSnapshot | undefined,
   activity?: TelemetryActivity,
+  heartRateOrigin?: HeartRateOrigin,
 ): void {
   update({
     bike: snapshot?.bike,
     averages: snapshot?.averages,
+    heartRateOrigin,
     ...(activity ? { activity } : {}),
   });
   programPlayer.setActive(
@@ -361,7 +493,12 @@ function disconnect(): void {
   sessionTracker.resetAverages();
   resetRideScene();
   void pwa.releaseWakeLock();
-  update({ connection: 'disconnected', activity: 'unknown', simulated: false });
+  update({
+    connection: 'disconnected',
+    activity: 'unknown',
+    simulated: false,
+    heartRateOrigin: undefined,
+  });
 }
 
 function handleTelemetryDisconnected(): void {
@@ -369,7 +506,96 @@ function handleTelemetryDisconnected(): void {
   sessionTracker.resetAverages();
   resetRideScene();
   void pwa.releaseWakeLock();
-  update({ connection: 'disconnected', activity: 'unknown' });
+  update({
+    connection: 'disconnected',
+    activity: 'unknown',
+    heartRateOrigin: undefined,
+  });
+}
+
+async function connectStrap(forcePair = false): Promise<void> {
+  if (view().simulated) return;
+  const current = view().strap ?? { connection: 'disconnected' as const };
+  update({
+    strap: { ...current, connection: 'connecting', error: undefined },
+  });
+
+  try {
+    const source = createHeartRateSource({
+      mock: false,
+      savedDeviceId: forcePair
+        ? undefined
+        : appStorage.loadHeartRateDeviceId(),
+      forcePair,
+      clock: browserClock,
+    });
+    const info = await heartRate.connect(source);
+    if (info.deviceId) appStorage.saveHeartRateDeviceId(info.deviceId);
+
+    const strap = view().strap ?? { connection: 'connected' as const };
+    update({
+      strap: {
+        ...strap,
+        connection: 'connected',
+        name: info.deviceName,
+        sensorLocation: info.sensorLocation,
+        saved: Boolean(info.deviceId),
+        error: undefined,
+      },
+    });
+  } catch (error) {
+    const strap = view().strap ?? { connection: 'disconnected' as const };
+    const message = errorMessage(error);
+    update({
+      strap: {
+        ...strap,
+        connection: 'disconnected',
+        bpm: undefined,
+        error: message,
+      },
+      heartRateOrigin: undefined,
+    });
+    announceStrap(`Chest strap connection failed: ${message}`);
+  }
+}
+
+function disconnectStrap(): void {
+  heartRate.disconnect();
+  const strap = view().strap ?? { connection: 'disconnected' as const };
+  update({
+    strap: {
+      ...strap,
+      connection: 'disconnected',
+      bpm: undefined,
+      contact: undefined,
+      error: undefined,
+    },
+    heartRateOrigin: undefined,
+  });
+}
+
+function pairNewStrap(): void {
+  if (view().simulated) return;
+  closeStrapHelp(false);
+  disconnectStrap();
+  appStorage.clearHeartRateDeviceId();
+  void connectStrap(true);
+}
+
+function forgetStrap(): void {
+  if (view().simulated) return;
+  closeStrapHelp(false);
+  disconnectStrap();
+  appStorage.clearHeartRateDeviceId();
+  update({
+    strap: {
+      connection: 'disconnected',
+      saved: false,
+      simulated: false,
+    },
+    heartRateOrigin: undefined,
+  });
+  announceStrap('Saved chest strap forgotten.');
 }
 
 async function startSimulation(): Promise<void> {
@@ -378,19 +604,50 @@ async function startSimulation(): Promise<void> {
     clock: browserClock,
   });
   try {
+    heartRate.disconnect();
     await telemetry.connect(choice.source);
     if (choice.simulation) {
+      update({
+        simulated: true,
+        connection: 'connected',
+        activity: 'riding',
+        strap: { connection: 'connecting', simulated: true, saved: false },
+      });
       simulationPanel = new SimulationPanel(choice.simulation, () =>
         profile.getAge(),
       );
+      const heartRateSource = createHeartRateSource({
+        mock: true,
+        simulation: choice.simulation,
+        clock: browserClock,
+      });
+      await heartRate.connect(heartRateSource);
+      const strap = view().strap ?? { connection: 'connected' as const };
+      update({
+        strap: {
+          ...strap,
+          connection: 'connected',
+          simulated: true,
+          name: 'Simulated chest strap',
+          saved: false,
+        },
+      });
     }
     update({ simulated: true, connection: 'connected', activity: 'riding' });
     programPlayer.setActive(isActivityActive());
   } catch (error) {
+    heartRate.disconnect();
+    simulationPanel?.dispose();
+    simulationPanel = undefined;
+    telemetry.disconnect();
     update({
       simulated: false,
       connection: 'disconnected',
       error: errorMessage(error),
+      strap: {
+        connection: 'disconnected',
+        saved: appStorage.loadHeartRateDeviceId() !== undefined,
+      },
     });
   }
 }
@@ -399,6 +656,7 @@ function stopSimulation(): void {
   if (!view().simulated) return;
   simulationPanel?.dispose();
   simulationPanel = undefined;
+  heartRate.disconnect();
   telemetry.disconnect();
   clearSessionStats();
   sessionTracker.resetAverages();
@@ -410,6 +668,11 @@ function stopSimulation(): void {
     activity: 'unknown',
     bike: undefined,
     averages: undefined,
+    heartRateOrigin: undefined,
+    strap: {
+      connection: 'disconnected',
+      saved: appStorage.loadHeartRateDeviceId() !== undefined,
+    },
   });
 }
 
@@ -423,6 +686,22 @@ els.shell.connectButton.addEventListener('click', () => {
   if (view().connection === 'connected') disconnect();
   else void connect();
 });
+
+els.shell.strapButton.addEventListener('click', () => {
+  const strap = view().strap;
+  if (view().simulated || strap?.connection === 'connecting') return;
+  if (strap?.connection === 'connected') {
+    disconnectStrap();
+    return;
+  }
+  void connectStrap(false);
+});
+els.shell.strapHelpButton.addEventListener('click', () => {
+  setStrapHelpOpen(els.shell.strapHelp.hidden);
+});
+els.shell.strapHelpClose.addEventListener('click', () => setStrapHelpOpen(false));
+els.shell.strapPairNew.addEventListener('click', () => pairNewStrap());
+els.shell.strapForget.addEventListener('click', () => forgetStrap());
 
 function setInstallHelpOpen(open: boolean): void {
   if (!open) {

@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import type { BikeState } from '../domain/telemetry/types';
 import type {
   TelemetryConnectionInfo,
   TelemetryEvent,
   TelemetrySource,
 } from '../ports/telemetry-source';
 import { FakeClock } from './fake-clock';
+import type { HeartRateProvider } from './heart-rate-controller';
 import { SessionTracker } from './session-tracker';
 import {
   TelemetryController,
+  type HeartRateOrigin,
   type TelemetryControllerHandlers,
 } from './telemetry-controller';
 
@@ -48,6 +51,7 @@ function makeHandlers() {
       cadence?: number;
       speed?: number;
       heartRate?: number;
+      origin?: HeartRateOrigin;
     }[],
     activities: [] as string[],
     batteries: [] as number[],
@@ -55,7 +59,12 @@ function makeHandlers() {
     diagnostics: [] as string[],
     errors: [] as Error[],
   } satisfies Record<string, unknown> & {
-    snapshots: { cadence?: number; speed?: number; heartRate?: number }[];
+    snapshots: {
+      cadence?: number;
+      speed?: number;
+      heartRate?: number;
+      origin?: HeartRateOrigin;
+    }[];
     activities: string[];
     batteries: number[];
     disconnects: number;
@@ -67,13 +76,23 @@ function makeHandlers() {
 function controllerFor(
   handlers: TelemetryControllerHandlers,
   clock = new FakeClock(),
+  heartRateProvider?: HeartRateProvider,
 ): { controller: TelemetryController; tracker: SessionTracker; clock: FakeClock } {
   const tracker = new SessionTracker(clock);
   return {
-    controller: new TelemetryController(tracker, handlers),
+    controller: new TelemetryController(tracker, handlers, heartRateProvider),
     tracker,
     clock,
   };
+}
+
+class CountingTracker extends SessionTracker {
+  ingestCalls = 0;
+
+  override ingest(raw: BikeState) {
+    this.ingestCalls += 1;
+    return super.ingest(raw);
+  }
 }
 
 test('merges data events into one session snapshot', async () => {
@@ -201,4 +220,158 @@ test('manual disconnect releases the active source', async () => {
   assert.equal(source.disconnectCalls, 1);
   assert.equal(controller.isConnected, false);
   assert.equal(state.disconnects, 0);
+});
+
+test('a heart-rate provider overrides bike HR in the snapshot only', async () => {
+  const state = makeHandlers();
+  const clock = new FakeClock();
+  const { controller } = controllerFor(
+    {
+      onSnapshot: (snapshot, _activity, origin) => {
+        state.snapshots.push({
+          heartRate: snapshot.bike.heartRate,
+          origin,
+        });
+      },
+      onActivity: () => undefined,
+      onBattery: () => undefined,
+      onDisconnected: () => undefined,
+      onDiagnostic: () => undefined,
+      onError: () => undefined,
+    },
+    clock,
+    { bpm: () => 131 },
+  );
+  const source = new FakeSource();
+  await controller.connect(source);
+
+  source.emit({
+    type: 'data',
+    flags: 0,
+    data: { instantaneousCadence: 70, heartRate: 90 },
+  });
+
+  assert.equal(state.snapshots[0].heartRate, 131);
+  assert.equal(state.snapshots[0].origin, 'strap');
+  assert.equal(controller.rawState?.heartRate, 90);
+
+  clock.advance(1_000);
+  source.emit({
+    type: 'data',
+    flags: 0,
+    data: { instantaneousCadence: 70, heartRate: 90 },
+  });
+  assert.equal(state.snapshots[1].heartRate, 131);
+});
+
+test('falls back to bike HR when the strap has no reading', async () => {
+  const state = makeHandlers();
+  let strapBpm: number | undefined;
+  const { controller } = controllerFor(
+    {
+      onSnapshot: (snapshot, _activity, origin) => {
+        state.snapshots.push({
+          heartRate: snapshot.bike.heartRate,
+          origin,
+        });
+      },
+      onActivity: () => undefined,
+      onBattery: () => undefined,
+      onDisconnected: () => undefined,
+      onDiagnostic: () => undefined,
+      onError: () => undefined,
+    },
+    new FakeClock(),
+    { bpm: () => strapBpm },
+  );
+  const source = new FakeSource();
+  await controller.connect(source);
+
+  source.emit({
+    type: 'data',
+    flags: 0,
+    data: { instantaneousCadence: 70, heartRate: 92 },
+  });
+  assert.equal(state.snapshots[0].heartRate, 92);
+  assert.equal(state.snapshots[0].origin, 'bike');
+
+  strapBpm = 140;
+  source.emit({
+    type: 'data',
+    flags: 0,
+    data: { instantaneousCadence: 70, heartRate: 92 },
+  });
+  assert.equal(state.snapshots[1].heartRate, 140);
+  assert.equal(state.snapshots[1].origin, 'strap');
+});
+
+test('reports no origin when neither strap nor bike has HR', async () => {
+  const state = makeHandlers();
+  const { controller } = controllerFor(
+    {
+      onSnapshot: (snapshot, _activity, origin) => {
+        state.snapshots.push({
+          heartRate: snapshot.bike.heartRate,
+          origin,
+        });
+      },
+      onActivity: () => undefined,
+      onBattery: () => undefined,
+      onDisconnected: () => undefined,
+      onDiagnostic: () => undefined,
+      onError: () => undefined,
+    },
+    new FakeClock(),
+    { bpm: () => undefined },
+  );
+  const source = new FakeSource();
+  await controller.connect(source);
+
+  source.emit({
+    type: 'data',
+    flags: 0,
+    data: { instantaneousCadence: 70 },
+  });
+
+  assert.equal(state.snapshots[0].heartRate, undefined);
+  assert.equal(state.snapshots[0].origin, undefined);
+});
+
+test('strap readings do not add ingest calls or alter cadence averaging', async () => {
+  const clock = new FakeClock();
+  const tracker = new CountingTracker(clock);
+  let strapBpm: number | undefined = 120;
+  const snapshots: number[] = [];
+  const controller = new TelemetryController(
+    tracker,
+    {
+      onSnapshot: (snapshot) => {
+        snapshots.push(snapshot.bike.instantaneousCadence ?? -1);
+      },
+      onActivity: () => undefined,
+      onBattery: () => undefined,
+      onDisconnected: () => undefined,
+      onDiagnostic: () => undefined,
+      onError: () => undefined,
+    },
+    { bpm: () => strapBpm },
+  );
+  const source = new FakeSource();
+  await controller.connect(source);
+
+  source.emit({
+    type: 'data',
+    flags: 0,
+    data: { instantaneousCadence: 70 },
+  });
+  strapBpm = 160;
+  clock.advance(100);
+  source.emit({
+    type: 'data',
+    flags: 0,
+    data: { instantaneousCadence: 70 },
+  });
+
+  assert.equal(tracker.ingestCalls, 2);
+  assert.deepEqual(snapshots, [70, 70]);
 });

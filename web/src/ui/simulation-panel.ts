@@ -28,6 +28,8 @@ export class SimulationPanel {
   private readonly heartRate = element<HTMLInputElement>('mock-hr');
   private readonly heartRateConnected =
     element<HTMLInputElement>('mock-hr-connected');
+  private readonly strapConnected =
+    element<HTMLInputElement>('mock-strap-connected');
   private readonly auto = element<HTMLInputElement>('mock-auto');
   private readonly cadenceValue = element<HTMLElement>(
     'mock-cadence-value',
@@ -77,6 +79,7 @@ export class SimulationPanel {
       resistance: Number(this.resistance.value),
       heartRateConnected: this.heartRateConnected.checked,
       heartRateBpm: Number(this.heartRate.value),
+      strapConnected: this.strapConnected.checked,
       autoVary: this.auto.checked,
     };
     this.controls.setInputs(inputs);
@@ -98,6 +101,7 @@ export class SimulationPanel {
     this.resistance.value = String(inputs.resistance);
     this.heartRate.value = String(inputs.heartRateBpm);
     this.heartRateConnected.checked = inputs.heartRateConnected;
+    this.strapConnected.checked = inputs.strapConnected;
     this.auto.checked = inputs.autoVary;
     this.cadenceValue.textContent = String(inputs.cadenceRpm);
     this.powerValue.textContent = String(inputs.powerW);
@@ -111,12 +115,13 @@ export class SimulationPanel {
     this.cadence.disabled = inputs.autoVary;
     this.power.disabled = inputs.autoVary;
     this.heartRate.disabled =
-      inputs.autoVary || !inputs.heartRateConnected;
+      inputs.autoVary ||
+      (!inputs.heartRateConnected && !inputs.strapConnected);
   }
 
   private renderZone(inputs: SimulationInputs): void {
     const maxHr = maxHeartRate(this.getAge());
-    if (!inputs.heartRateConnected) {
+    if (!inputs.heartRateConnected && !inputs.strapConnected) {
       this.zoneDot.style.background = zoneColor(0);
       this.zoneLabel.textContent = 'No heart rate · rainbow follows cadence';
       return;
