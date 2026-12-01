@@ -242,7 +242,7 @@ export function renderRideDashboard(
       : null,
   );
 
-  const { bpm: heartRate, origin } = resolveHeartRate(state);
+  const { bpm: heartRate } = resolveHeartRate(state);
   const maxHr = state.maxHeartRate;
   if (heartRate === undefined || !Number.isFinite(heartRate)) {
     setValue(els.rideHrValue, '—');
@@ -257,17 +257,6 @@ export function renderRideDashboard(
     els.rideHrValue.style.color = zoneColor;
     els.rideHrDot.style.background = zoneColor;
   }
-
-  let source = '';
-  if (heartRate !== undefined) {
-    if (origin === 'strap') {
-      source = state.strap?.name ?? 'Chest strap';
-    } else if (origin === 'bike') {
-      source = 'Bike HR';
-    }
-  }
-  els.rideHrSource.textContent = source;
-  els.rideHrSource.hidden = source === '';
 
   if (active && position && program) {
     els.rideTimeLabel.textContent = distanceProgram ? 'Distance left' : 'Program left';

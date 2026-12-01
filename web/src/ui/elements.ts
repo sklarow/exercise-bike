@@ -53,7 +53,6 @@ export interface MetricsElements {
 export interface RideElements {
   rideCanvas: HTMLCanvasElement;
   rideHud: HTMLElement;
-  rideHrSource: HTMLElement;
   ridePower: HTMLElement;
   rideSpeed: HTMLElement;
   rideSpeedAvg: HTMLElement;
@@ -224,7 +223,6 @@ export function getElements(): AppElements {
     ride: {
       rideCanvas: byId<HTMLCanvasElement>('ride-canvas'),
       rideHud: byId('ride-hud'),
-      rideHrSource: byId('ride-hr-source'),
       ridePower: byId('ride-power'),
       rideSpeed: byId('ride-speed'),
       rideSpeedAvg: byId('ride-speed-avg'),
