@@ -4,8 +4,11 @@ export interface SimulationInputs {
   cadenceRpm: number;
   powerW: number;
   resistance: number;
+  /** Simulated bike/DUT heart-rate sensor. */
   heartRateConnected: boolean;
   heartRateBpm: number;
+  /** Simulated chest strap; overrides bike HR when connected. */
+  strapConnected: boolean;
   autoVary: boolean;
 }
 

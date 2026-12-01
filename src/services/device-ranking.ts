@@ -1,5 +1,11 @@
-import { DEVICE_CONFIG } from '../config/device.config';
-import { FTMS_PROTOCOL } from '../config/protocol.config';
+import {
+  DEVICE_CONFIG,
+  HEART_RATE_DEVICE_CONFIG,
+} from '../config/device.config';
+import {
+  FTMS_PROTOCOL,
+  HEART_RATE_PROTOCOL,
+} from '../config/protocol.config';
 import type { AdvertisedDevice } from '../ports/ble';
 
 export interface RankedDevice {
@@ -75,6 +81,60 @@ export function pickBike(
 
   const best = rankDevices(devices)[0];
   return best && best.score >= DEVICE_CONFIG.ranking.minScore
+    ? best.device
+    : undefined;
+}
+
+/**
+ * Rank how likely a device is to be a heart-rate strap. Separate from bike
+ * ranking so a strap can never be selected as the bike.
+ */
+export function rankHeartRateStrap(
+  device: AdvertisedDevice,
+): RankedDevice {
+  const reasons: string[] = [];
+  const ranking = HEART_RATE_DEVICE_CONFIG.ranking;
+  let score = 0;
+
+  if (device.serviceUuids.includes(HEART_RATE_PROTOCOL.serviceUuid16)) {
+    score += ranking.heartRateService;
+    reasons.push('advertises Heart Rate (0x180d)');
+  }
+  if (HEART_RATE_DEVICE_CONFIG.namePattern.test(device.name)) {
+    score += ranking.polarName;
+    reasons.push('name matches Polar/H9');
+  }
+  if (device.manufacturerId === HEART_RATE_DEVICE_CONFIG.companyId) {
+    score += ranking.company;
+    reasons.push('Polar company id 0x006b');
+  }
+
+  return { device, score, reasons };
+}
+
+export function pickHeartRateStrap(
+  devices: AdvertisedDevice[],
+  nameFilter?: string,
+): AdvertisedDevice | undefined {
+  if (nameFilter) {
+    const needle = nameFilter.toLowerCase();
+    const match = devices.find((device) =>
+      device.name.toLowerCase().includes(needle),
+    );
+    if (match) return match;
+    throw new Error(
+      `No heart-rate strap whose name contains "${nameFilter}" was found.`,
+    );
+  }
+
+  const best = devices
+    .map(rankHeartRateStrap)
+    .sort(
+      (a, b) =>
+        b.score - a.score || a.device.id.localeCompare(b.device.id),
+    )[0];
+  return best &&
+    best.score >= HEART_RATE_DEVICE_CONFIG.ranking.minScore
     ? best.device
     : undefined;
 }

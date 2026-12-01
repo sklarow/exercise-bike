@@ -42,3 +42,14 @@ export interface IndoorBikeDataNotifications {
     onPacket: (packet: Uint8Array) => void,
   ): Promise<IndoorBikeDataSubscription>;
 }
+
+/** Notification subscription shape shared by bike and heart-rate streams. */
+export type BleNotificationSubscription = IndoorBikeDataSubscription;
+
+export interface HeartRateNotifications {
+  /** Subscribe to raw Heart Rate Measurement (0x2A37) packets. */
+  subscribeHeartRate(
+    device: AdvertisedDevice,
+    onPacket: (packet: Uint8Array) => void,
+  ): Promise<BleNotificationSubscription>;
+}

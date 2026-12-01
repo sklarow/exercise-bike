@@ -61,6 +61,20 @@ test('decodes training status and falls back to hex', () => {
   assert.equal(describeGattValue('ffff', bytes([0xde, 0xad])), 'de ad');
 });
 
+test('decodes heart-rate measurements and body sensor location', () => {
+  assert.equal(
+    describeGattValue('2a37', bytes([0x16, 132, 0x00, 0x04])),
+    '132 bpm (contact, RR 1000.0 ms)',
+  );
+  assert.equal(
+    describeGattValue('2a37', bytes([0x02, 80])),
+    '80 bpm (no contact)',
+  );
+  assert.equal(describeGattValue('2a37', bytes([0])), '00');
+  assert.equal(describeGattValue('2a38', bytes([1])), 'Chest');
+  assert.equal(describeGattValue('2a38', bytes([9])), 'Unknown (9)');
+});
+
 test('renders the tree and device summary', () => {
   const tree: GattTree = {
     deviceName: 'YESOUL2802298',

@@ -26,6 +26,11 @@
             <span id="activity-text">Idle</span>
           </span>
           <span class="battery" id="battery" hidden></span>
+          <span class="chip" id="strap-chip" data-state="disconnected" role="status" aria-live="polite">
+            <span class="chip-dot" aria-hidden="true"></span>
+            <span id="strap-text">Strap off</span>
+          </span>
+          <span class="battery" id="strap-battery" hidden></span>
         </div>
         <button class="app-menu-close" id="menu-close" type="button" aria-label="Close menu">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -105,6 +110,51 @@
         </svg>
         <span id="connect-label">Connect</span>
       </button>
+      <button class="connect app-menu-connect app-menu-strap" id="strap-button" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M12 20.5s-7.5-4.6-9.3-9A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 9.3 4.5c-1.8 4.4-9.3 9-9.3 9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+        </svg>
+        <span id="strap-label">Connect strap</span>
+      </button>
+      <p class="app-menu-strap-note" id="strap-note" hidden></p>
+      <p class="app-menu-strap-error" id="strap-error" role="alert" hidden></p>
+      <button
+        class="app-menu-strap-help-toggle"
+        id="strap-help-button"
+        type="button"
+        aria-expanded="false"
+        aria-controls="strap-help"
+      >
+        Strap pairing help
+      </button>
+      <div class="app-menu-install-help app-menu-strap-help" id="strap-help" hidden>
+        <div class="app-menu-install-help-head">
+          <p class="app-menu-install-help-title">Pair the chest strap</p>
+          <button
+            class="app-menu-install-help-close"
+            id="strap-help-close"
+            type="button"
+            aria-label="Close strap help"
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <ol>
+          <li>Wet the electrode pads and wear the <b>Polar H9</b> against your chest.</li>
+          <li>Close Polar Flow, watches, or other apps using the strap — it allows one connection.</li>
+          <li>Tap <b>Connect strap</b> and choose <b>Polar H9</b> in Chrome's Bluetooth chooser.</li>
+        </ol>
+        <p class="app-menu-install-help-note">
+          The strap is independent of the bike: it can stay connected while the bike connects or disconnects, and a strap drop does not end the ride. The bike accepts only one connection, but the strap can run alongside it.
+        </p>
+        <div class="app-menu-strap-actions">
+          <button type="button" id="strap-pair-new">Pair a different strap</button>
+          <button type="button" id="strap-forget">Forget saved strap</button>
+        </div>
+      </div>
     </aside>
 
     <span class="sr-only" id="program-live" aria-live="polite"></span>
+    <span class="sr-only" id="strap-live" aria-live="polite"></span>

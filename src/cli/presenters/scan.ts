@@ -1,4 +1,8 @@
-import { pickBike, rankDevices } from '../../services/device-ranking';
+import {
+  pickBike,
+  pickHeartRateStrap,
+  rankDevices,
+} from '../../services/device-ranking';
 import { DEVICE_CONFIG } from '../../config/device.config';
 import { describeDevice } from '../../format/device';
 import type { AdvertisedDevice } from '../../ports/ble';
@@ -38,6 +42,39 @@ export function noBikeError(): Error {
   );
 }
 
+export function foundHeartRateStrapLine(device: AdvertisedDevice): string {
+  return `Found ${describeDevice(device)} (heart-rate strap)`;
+}
+
+export function heartRateFallbackLine(): string {
+  return 'No name match. Retrying with a Heart Rate (0x180D) service filter...';
+}
+
+export function onlyHeartRateLine(device: AdvertisedDevice): string {
+  return `Found ${describeDevice(device)} (only device advertising Heart Rate)`;
+}
+
+export function multipleHeartRateError(
+  devices: AdvertisedDevice[],
+): Error {
+  const list = devices.map(describeDevice).join('\n  ');
+  return new Error(
+    `Multiple heart-rate straps found:\n  ${list}\nRerun with --name <substring> to choose one.`,
+  );
+}
+
+export function noHeartRateDevicesError(): Error {
+  return new Error(
+    'No BLE devices found. Wear the chest strap and close any other app using it.',
+  );
+}
+
+export function noHeartRateStrapError(): Error {
+  return new Error(
+    'No heart-rate strap found. Wear it against your chest, close Polar Flow or any watch using it, or pass --name <substring>.',
+  );
+}
+
 /** Full scan report: candidates, bike choice, and the macOS services note. */
 export function presentScan(devices: AdvertisedDevice[]): string[] {
   if (devices.length === 0) return [noDevicesError().message];
@@ -65,6 +102,10 @@ export function presentScan(devices: AdvertisedDevice[]): string[] {
       ? `Bike candidate: ${describeDevice(bike)}`
       : 'No Yesoul-looking device found. Try --name <substring> if it advertises under another name.',
   );
+  const strap = pickHeartRateStrap(devices);
+  if (strap) {
+    lines.push(`Heart-rate strap: ${describeDevice(strap)}`);
+  }
 
   if (devices.every((device) => device.serviceUuids.length === 0)) {
     lines.push(

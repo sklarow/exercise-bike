@@ -17,6 +17,7 @@ const DEFAULTS: SimulationInputs = {
   resistance: SIMULATION_CONFIG.defaults.resistance,
   heartRateConnected: true,
   heartRateBpm: SIMULATION_CONFIG.defaults.heartRateBpm,
+  strapConnected: SIMULATION_CONFIG.defaults.strapConnected,
   autoVary: false,
 };
 

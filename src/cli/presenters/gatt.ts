@@ -1,4 +1,6 @@
 import { FTMS_PROTOCOL } from '../../config/protocol.config';
+import { decodeHeartRateMeasurement } from '../../domain/heart-rate/decoder';
+import { bodySensorLocationName } from '../../domain/heart-rate/sensor-location';
 import { decodeTrainingStatus } from '../../domain/telemetry/decoder';
 import { decodeUtf8, toHex } from '../../format/bytes';
 import type { GattTree } from '../../ports/gatt';
@@ -137,9 +139,42 @@ function describeTrainingStatus(bytes: Uint8Array): string {
   }
 }
 
+function describeHeartRateMeasurement(bytes: Uint8Array): string {
+  try {
+    const sample = decodeHeartRateMeasurement(bytes);
+    const contact =
+      sample.contact === 'contact'
+        ? 'contact'
+        : sample.contact === 'no-contact'
+          ? 'no contact'
+          : 'contact n/a';
+    const rr =
+      sample.rrIntervalsMs.length > 0
+        ? `, RR ${sample.rrIntervalsMs
+            .map((value) => value.toFixed(1))
+            .join(', ')} ms`
+        : '';
+    const energy =
+      sample.energyExpendedKj !== undefined
+        ? `, energy ${sample.energyExpendedKj} kJ`
+        : '';
+    return `${sample.bpm} bpm (${contact}${rr}${energy})`;
+  } catch {
+    return toHex(bytes);
+  }
+}
+
+function describeBodySensorLocation(bytes: Uint8Array): string {
+  return bytes.length > 0
+    ? bodySensorLocationName(bytes[0])
+    : toHex(bytes);
+}
+
 /** UUID-keyed value decoders used by the GATT dump and its summary. */
 const VALUE_DECODERS: Record<string, (bytes: Uint8Array) => string> = {
   '2a19': (bytes) => (bytes.length >= 1 ? `${bytes[0]} %` : toHex(bytes)),
+  '2a37': describeHeartRateMeasurement,
+  '2a38': describeBodySensorLocation,
   '2acc': describeFtmsFeature,
   '2ad3': describeTrainingStatus,
   '2ad4': describeSpeedRange,

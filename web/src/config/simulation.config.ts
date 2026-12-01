@@ -4,6 +4,9 @@
  */
 export const SIMULATION_CONFIG = {
   tickMs: 100,
+  /** Heart-rate straps notify about once per second. */
+  heartRateTickMs: 1_000,
+  strapBatteryLevel: 85,
   maxTickDeltaSeconds: 0.5,
   speedKmhPerRpm: 0.3797,
   kmhToMetersPerSecondDivisor: 3.6,
@@ -14,6 +17,7 @@ export const SIMULATION_CONFIG = {
     powerW: 160,
     resistance: 64,
     heartRateBpm: 120,
+    strapConnected: true,
   },
   auto: {
     cadenceBaseRpm: 70,

@@ -308,3 +308,74 @@ body.riding .menu-toggle {
   height: var(--icon-size-md);
 }
 
+.app-menu-strap {
+  margin-top: var(--space-8);
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+.app-menu-strap-note {
+  margin: var(--space-8) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--font-size-13);
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+}
+
+.app-menu-strap-error {
+  margin: var(--space-8) 0 0;
+  color: var(--critical);
+  font-size: var(--font-size-13);
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+}
+
+.app-menu-strap-help-toggle {
+  align-self: flex-start;
+  margin-top: var(--space-6);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: var(--font-size-13);
+  text-decoration: underline;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.app-menu-strap-help-toggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.app-menu-strap-help {
+  margin-top: var(--space-8);
+}
+
+.app-menu-strap-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin-top: var(--space-8);
+}
+
+.app-menu-strap-actions button {
+  min-height: var(--control-size-sm);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-12);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--font-size-13);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.app-menu-strap-actions button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent);
+  outline-offset: var(--focus-ring-offset);
+}
+

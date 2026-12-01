@@ -116,6 +116,81 @@ export function setConnectButton(
   }
 }
 
+export function setStrapButton(
+  els: ShellElements,
+  state: ViewState,
+): void {
+  const strap = state.strap;
+  const connection = strap?.connection ?? 'disconnected';
+  const simulated = state.simulated === true;
+  const unsupported = state.unsupported === true;
+
+  els.strapButton.disabled =
+    unsupported || simulated || connection === 'connecting';
+  els.strapPairNew.disabled = unsupported || simulated;
+  els.strapForget.disabled = unsupported || simulated;
+
+  let label = 'Connect strap';
+  if (unsupported) {
+    label = 'Strap unavailable';
+  } else if (simulated) {
+    label = 'Strap simulated';
+  } else if (connection === 'connecting') {
+    label = 'Connecting strap…';
+  } else if (connection === 'connected') {
+    label = 'Disconnect strap';
+  } else if (strap?.saved) {
+    label = 'Reconnect strap';
+  }
+  els.strapLabel.textContent = label;
+
+  const noContact =
+    connection === 'connected' && strap?.contact === 'no-contact';
+  const chipState = noContact
+    ? 'warning'
+    : simulated
+      ? 'simulated'
+      : connection;
+  els.strapChip.dataset.state = chipState;
+  els.strapText.textContent = simulated
+    ? noContact
+      ? 'Strap no contact'
+      : 'Strap simulated'
+    : connection === 'connected'
+      ? 'Strap on'
+      : connection === 'connecting'
+        ? 'Strap…'
+        : 'Strap off';
+
+  els.strapBattery.hidden = strap?.battery === undefined;
+  if (strap?.battery !== undefined) {
+    els.strapBattery.textContent = `Strap ${strap.battery}%`;
+  }
+
+  let note = '';
+  if (strap?.error) {
+    note = '';
+  } else if (noContact && simulated) {
+    note = 'Simulated strap: no contact — enable it in the Sim panel.';
+  } else if (simulated) {
+    note = 'Simulated chest strap — use the Sim panel.';
+  } else if (noContact) {
+    note = 'No contact — wet the pads and adjust the strap.';
+  } else if (connection === 'connected' && strap?.name) {
+    note = `${strap.name} connected.`;
+  } else if (connection === 'disconnected' && strap?.saved) {
+    note = 'Strap saved. Tap Reconnect strap.';
+  }
+  els.strapNote.textContent = note;
+  els.strapNote.hidden = note === '';
+
+  const error = strap?.error;
+  els.strapError.textContent = error
+    ? `${error} Check the strap is worn and close any other app using it.`
+    : '';
+  els.strapError.hidden = !error;
+}
+
 export function renderHint(els: ShellElements, state: ViewState): void {
   let text = '';
 

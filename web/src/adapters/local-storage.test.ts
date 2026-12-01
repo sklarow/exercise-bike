@@ -13,6 +13,9 @@ class MemoryStorage {
   setItem(key: string, value: string): void {
     this.values.set(key, value);
   }
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
 }
 
 test('defaults age and persists clamped values', () => {
@@ -38,4 +41,17 @@ test('normalizes device and theme values', () => {
   assert.equal(storage.loadTheme(), 'dark');
   memory.setItem(STORAGE_KEYS.theme, 'blue');
   assert.equal(storage.loadTheme(), undefined);
+});
+
+test('persists and clears the heart-rate strap device id', () => {
+  const memory = new MemoryStorage();
+  const storage = new LocalStorageAppStorage(memory);
+  assert.equal(storage.loadHeartRateDeviceId(), undefined);
+
+  storage.saveHeartRateDeviceId('  hr-1  ');
+  assert.equal(storage.loadHeartRateDeviceId(), 'hr-1');
+  assert.equal(memory.getItem(STORAGE_KEYS.heartRateDeviceId), '  hr-1  ');
+
+  storage.clearHeartRateDeviceId();
+  assert.equal(storage.loadHeartRateDeviceId(), undefined);
 });

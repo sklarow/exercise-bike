@@ -246,7 +246,11 @@ export function renderRideDashboard(
   if (heartRate === undefined || !Number.isFinite(heartRate)) {
     setValue(els.rideHrValue, '—');
     els.rideHrValue.style.color = '';
-    els.rideHrZone.textContent = 'No heart rate';
+    els.rideHrZone.textContent = state.simulated
+      ? 'No heart rate'
+      : state.strap?.connection === 'connected'
+        ? 'No heart rate · strap on'
+        : 'No heart rate · strap off';
     els.rideHrDot.style.background = 'var(--ink-muted)';
   } else {
     setValue(els.rideHrValue, integer(heartRate));
@@ -256,6 +260,19 @@ export function renderRideDashboard(
     els.rideHrValue.style.color = zoneColor;
     els.rideHrDot.style.background = zoneColor;
   }
+
+  let source = '';
+  if (state.heartRateOrigin === 'strap') {
+    source = state.strap?.name ?? 'Chest strap';
+  } else if (state.heartRateOrigin === 'bike') {
+    source = 'Bike HR';
+  } else if (state.strap?.connection === 'connected') {
+    source = 'Strap connected · no reading';
+  } else if (state.strap?.error) {
+    source = 'Strap offline — open menu';
+  }
+  els.rideHrSource.textContent = source;
+  els.rideHrSource.hidden = source === '';
 
   if (active && position && program) {
     els.rideTimeLabel.textContent = distanceProgram ? 'Distance left' : 'Program left';

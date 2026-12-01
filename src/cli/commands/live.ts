@@ -3,10 +3,7 @@ import { mergeBikeState } from '../../domain/telemetry/merge';
 import type { BikeState } from '../../domain/telemetry/types';
 import { formatBikeState } from '../../format/bike-state';
 import { errorMessage } from '../../format/error';
-import type {
-  AdvertisedDevice,
-  IndoorBikeDataSubscription,
-} from '../../ports/ble';
+import type { AdvertisedDevice } from '../../ports/ble';
 import type { CliDeps } from '../deps';
 import type { CliOptions } from '../options';
 import {
@@ -17,6 +14,7 @@ import {
 } from '../presenters/live';
 import { findBike } from './find-device';
 import type { CommandDefinition } from './types';
+import { waitForStop } from './wait-for-stop';
 
 export const liveCommand: CommandDefinition = {
   name: 'live',
@@ -78,26 +76,4 @@ async function stream(
     presentStopped(stopReason, notifications, failures),
   );
   if (state) deps.runtime.out(`Final: ${formatBikeState(state)}`);
-}
-
-function waitForStop(
-  deps: CliDeps,
-  subscription: IndoorBikeDataSubscription,
-): Promise<'sigint' | 'disconnect'> {
-  return new Promise((resolve) => {
-    let settled = false;
-    let offInterrupt = (): void => {};
-    let offDisconnect = (): void => {};
-
-    const finish = (reason: 'sigint' | 'disconnect'): void => {
-      if (settled) return;
-      settled = true;
-      offInterrupt();
-      offDisconnect();
-      resolve(reason);
-    };
-
-    offInterrupt = deps.runtime.onInterrupt(() => finish('sigint'));
-    offDisconnect = subscription.onDisconnect(() => finish('disconnect'));
-  });
 }
