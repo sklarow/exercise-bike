@@ -17,6 +17,16 @@ function walkCss(directory: string): string[] {
   return files;
 }
 
+function walkTs(directory: string): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(directory)) {
+    const full = path.join(directory, entry);
+    if (statSync(full).isDirectory()) files.push(...walkTs(full));
+    else if (full.endsWith('.ts')) files.push(full);
+  }
+  return files;
+}
+
 const REQUIRED_TOKENS = [
   '--plane',
   '--surface',
@@ -295,11 +305,7 @@ test('raw colors live only in the token source', () => {
 
 test('JS renderers read colors through the theme bridge', () => {
   const violations: string[] = [];
-  for (const file of [
-    'web/src/road3d.ts',
-    'web/src/ground3d.ts',
-    'web/src/confetti.ts',
-  ]) {
+  for (const file of walkTs('web/src/render')) {
     const content = readFileSync(file, 'utf8');
     if (
       /#[0-9a-fA-F]{3,8}\b|rgba?\(|0x[0-9a-fA-F]{6}(?![0-9a-fA-F])/.test(

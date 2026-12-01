@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-import { clamp01, smoothstep } from '../../src/format/numeric';
-import { GROUND_RENDER_CONFIG } from './config/render.config';
-import type { RenderThemeTokens } from './theme/config';
+import { smoothstep } from '../../../../src/format/numeric';
+import { GROUND_RENDER_CONFIG } from '../../config/render.config';
+import type { RenderThemeTokens } from '../../theme/config';
 import {
   addRouteZAttribute,
   bindElevationUniforms,
@@ -11,7 +11,7 @@ import {
   elevationShaderPrelude,
   installInstancedElevationWarp,
   type ElevationWarp,
-} from './elevation-warp';
+} from './elevation';
 
 /**
  * Procedural cyberpunk ground for the ride scene.

@@ -3,8 +3,11 @@
  * two side bursts plus a short rain, with the piece count scaled by the score.
  * Reduced-motion users get a static burst instead of animation.
  */
-import { CONFETTI_CONFIG } from './config/render.config';
-import { getThemeTokens } from './theme/bridge';
+import { CONFETTI_CONFIG } from '../../config/render.config';
+import { getThemeTokens } from '../../theme/bridge';
+import { fitCanvasToDisplay } from './canvas-surface';
+import { prefersReducedMotion } from './motion-preference';
+import { createRafLoop } from './raf-loop';
 
 interface ConfettiPiece {
   x: number;
@@ -88,15 +91,9 @@ function drawPiece(context: CanvasRenderingContext2D, piece: ConfettiPiece): voi
 
 /** Start confetti on an already-visible canvas; the returned function stops it. */
 export function startConfetti(canvas: HTMLCanvasElement, score: number): () => void {
-  const context = canvas.getContext('2d');
-  if (!context) return () => undefined;
-
-  const width = canvas.clientWidth || window.innerWidth;
-  const height = canvas.clientHeight || window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, CONFETTI_CONFIG.pixelRatioCap);
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round(height * dpr);
-  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const surface = fitCanvasToDisplay(canvas, CONFETTI_CONFIG.pixelRatioCap);
+  if (!surface) return () => undefined;
+  const { context, width, height } = surface;
 
   const intensity = Math.max(
     0,
@@ -114,7 +111,7 @@ export function startConfetti(canvas: HTMLCanvasElement, score: number): () => v
     context.clearRect(0, 0, width, height);
   };
 
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (prefersReducedMotion()) {
     for (const piece of pieces) {
       piece.x = Math.random() * width;
       piece.y = Math.random() * height * CONFETTI_CONFIG.staticYRatio;
@@ -123,11 +120,10 @@ export function startConfetti(canvas: HTMLCanvasElement, score: number): () => v
     return clear;
   }
 
-  let frame = 0;
   let started = 0;
   let previous = 0;
 
-  const tick = (now: number): void => {
+  const loop = createRafLoop((now) => {
     if (started === 0) {
       started = now;
       previous = now;
@@ -160,19 +156,13 @@ export function startConfetti(canvas: HTMLCanvasElement, score: number): () => v
       }
     }
 
-    if (visible > 0 && elapsed < CONFETTI_CONFIG.durationSeconds) {
-      frame = requestAnimationFrame(tick);
-    } else {
-      frame = 0;
-      clear();
-    }
-  };
+    return visible > 0 && elapsed < CONFETTI_CONFIG.durationSeconds;
+  });
 
-  frame = requestAnimationFrame(tick);
+  loop.start();
 
   return () => {
-    if (frame) cancelAnimationFrame(frame);
-    frame = 0;
+    loop.stop();
     clear();
   };
 }

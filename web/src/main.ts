@@ -23,11 +23,11 @@ import {
 } from '../../src/services/workout-session';
 import { createLocalStorageAppStorage } from './adapters/local-storage';
 import { createTelemetrySource } from './app/telemetry-source-factory';
-import { startConfetti } from './confetti';
+import { startConfetti } from './render/effects/confetti';
+import { RideSceneHost } from './render/host';
 import { APP_CONFIG, QUERY_PARAMS } from './config/app.config';
 import { isWebBluetoothSupported } from './platform/bluetooth-support';
 import { browserClock } from './platform/clock';
-import type { RideSceneHandle } from './ride-scene';
 import { Store } from './state/store';
 import { ThemeController } from './theme/controller';
 import { render } from './ui/index';
@@ -120,17 +120,7 @@ initProfile(els.metrics, profile, (maxHr) => update({ maxHeartRate: maxHr }));
 initProgramUI(els.programs);
 updateThemeButtonLabel(els.shell.themeToggle, theme);
 
-function webglAvailable(): boolean {
-  try {
-    const probe = document.createElement('canvas');
-    return Boolean(probe.getContext('webgl2') ?? probe.getContext('webgl'));
-  } catch {
-    return false;
-  }
-}
-
-const rideCanvas = document.getElementById('ride-canvas');
-let rideScene: RideSceneHandle | undefined;
+let rideScene: RideSceneHost | undefined;
 
 /** The bike counts as active while pedaling; the program follows it. */
 function isActivityActive(): boolean {
@@ -235,9 +225,7 @@ function feedRideScene(): void {
 }
 
 function resetRideScene(): void {
-  rideScene?.setMotion(0, 0);
-  rideScene?.setHeartRate(undefined, maxHeartRate(profile.getAge()));
-  rideScene?.setGrade(0);
+  rideScene?.reset();
 }
 
 function applySession(
@@ -667,23 +655,13 @@ refresh();
 
 if (mockEnabled) void startSimulation();
 
-async function setupRideScene(): Promise<void> {
-  if (!(rideCanvas instanceof HTMLCanvasElement)) return;
-  if (!webglAvailable()) {
-    console.warn('WebGL is not available; the ride scene cannot render.');
-    return;
-  }
+rideScene = new RideSceneHost({ canvas: els.ride.rideCanvas });
+feedRideScene();
+if (view().mode === 'ride') rideScene.start();
 
-  const { createRoad3D } = await import('./road3d');
-  rideScene = createRoad3D(rideCanvas);
-  document.body.dataset.renderer = '3d';
-  console.info('Ride scene: Three.js');
-
-  feedRideScene();
-  if (view().mode === 'ride') rideScene.start();
-}
-
-void setupRideScene();
+window.addEventListener('pagehide', (event) => {
+  if (!event.persisted) rideScene?.destroy();
+});
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

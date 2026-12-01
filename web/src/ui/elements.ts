@@ -38,6 +38,7 @@ export interface MetricsElements {
 }
 
 export interface RideElements {
+  rideCanvas: HTMLCanvasElement;
   rideHud: HTMLElement;
   ridePower: HTMLElement;
   rideSpeed: HTMLElement;
@@ -194,6 +195,7 @@ export function getElements(): AppElements {
       calories: byId('calories-value'),
     },
     ride: {
+      rideCanvas: byId<HTMLCanvasElement>('ride-canvas'),
       rideHud: byId('ride-hud'),
       ridePower: byId('ride-power'),
       rideSpeed: byId('ride-speed'),

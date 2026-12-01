@@ -39,7 +39,7 @@ const UI_FORBIDDEN_IMPORT_SEGMENTS = [
   '/main',
   '/ble',
   '/mock',
-  '/road3d',
+  '/render/',
 ];
 
 const RENDER_FORBIDDEN_IMPORT_SEGMENTS = [
