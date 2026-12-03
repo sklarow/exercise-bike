@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CADENCE_HIIT, NEON_FLOW } from '../../../../src/domain/workout';
+import {
+  CADENCE_HIIT,
+  NEON_FLOW,
+  NEON_FLOW_5K,
+} from '../../../../src/domain/workout';
 import type { WorkoutSessionView as ProgramView } from '../../../../src/services/workout-session';
 import {
   formatDistance,
@@ -80,6 +84,11 @@ test('formats program units and summaries', () => {
   assert.equal(
     programSummary(NEON_FLOW).subtitle,
     '3 km · 2 intervals · 4 segments',
+  );
+  assert.equal(programLengthLabel(NEON_FLOW_5K), '5 km');
+  assert.equal(
+    programSummary(NEON_FLOW_5K).subtitle,
+    '5 km · 2 intervals · 4 segments',
   );
   assert.equal(
     programSummary(CADENCE_HIIT).subtitle,

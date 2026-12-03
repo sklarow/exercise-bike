@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { CADENCE_HIIT, NEON_FLOW } from '../workout';
+import {
+  CADENCE_HIIT,
+  PROGRAMS,
+  isDistanceProgram,
+} from '../workout';
 import {
   ELEVATION_FADE_END,
   ELEVATION_FADE_START,
@@ -49,9 +53,11 @@ test('program phases use the planned resistance band midpoint', () => {
 });
 
 test('distance phases use their exact resistance level for grade', () => {
-  for (const phase of NEON_FLOW.phases) {
-    close(programTargetResistance(phase), phase.resistance);
-    close(gradeForPhase(phase), gradeFromResistance(phase.resistance));
+  for (const program of PROGRAMS.filter(isDistanceProgram)) {
+    for (const phase of program.phases) {
+      close(programTargetResistance(phase), phase.resistance);
+      close(gradeForPhase(phase), gradeFromResistance(phase.resistance));
+    }
   }
 });
 

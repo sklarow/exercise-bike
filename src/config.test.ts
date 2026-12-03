@@ -7,7 +7,7 @@ import { GRADE_CONFIG } from './config/grade.config';
 import { HEART_RATE_CONFIG } from './config/heart-rate.config';
 import { TELEMETRY_CONFIG } from './config/telemetry.config';
 import { WORKOUT_CONFIG } from './config/workout.config';
-import { NEON_FLOW } from './domain/workout';
+import { PROGRAMS, isDistanceProgram } from './domain/workout';
 
 test('workout configuration invariants hold', () => {
   assert.equal(
@@ -18,11 +18,13 @@ test('workout configuration invariants hold', () => {
   assert.ok(WORKOUT_CONFIG.distanceResistanceTolerance >= 0);
   assert.ok(WORKOUT_CONFIG.tickMs > 0);
   assert.ok(WORKOUT_CONFIG.initialAdjustmentSeconds > 0);
-  for (const phase of NEON_FLOW.phases) {
-    assert.ok(
-      phase.distanceM > WORKOUT_CONFIG.distanceFreeWindowM,
-      `${phase.id} must be longer than the free window`,
-    );
+  for (const program of PROGRAMS.filter(isDistanceProgram)) {
+    for (const phase of program.phases) {
+      assert.ok(
+        phase.distanceM > WORKOUT_CONFIG.distanceFreeWindowM,
+        `${program.id}/${phase.id} must be longer than the free window`,
+      );
+    }
   }
 });
 
