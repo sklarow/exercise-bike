@@ -12,6 +12,7 @@ import {
   DISTANCE_FREE_WINDOW_M,
   DISTANCE_RESISTANCE_TOLERANCE,
   NEON_FLOW,
+  NEON_FLOW_5K,
   distanceResistanceBand,
   distanceResistanceOnTarget,
   phaseAt,
@@ -99,6 +100,37 @@ test('the distance program has four long segments totalling 3 km', () => {
     ),
   );
   assert.equal(DISTANCE_FREE_WINDOW_M, 200);
+});
+
+test('the beginner 5 km program keeps the arc with a slight resistance bump', () => {
+  assert.equal(NEON_FLOW_5K.metric, 'distance');
+  assert.equal(programDistance(NEON_FLOW_5K), 5000);
+  assert.equal(programLength(NEON_FLOW_5K), 5000);
+  assert.deepEqual(
+    NEON_FLOW_5K.phases.map((phase) => phase.title),
+    NEON_FLOW.phases.map((phase) => phase.title),
+  );
+  assert.deepEqual(
+    NEON_FLOW_5K.phases.map((phase) => phase.distanceM),
+    [1000, 1500, 1500, 1000],
+  );
+  assert.deepEqual(
+    NEON_FLOW_5K.phases.map((phase) => phase.resistance),
+    [32, 47, 52, 20],
+  );
+  NEON_FLOW_5K.phases.forEach((phase, index) => {
+    assert.ok(phase.distanceM >= 700 && phase.distanceM % 10 === 0);
+    assert.ok(phase.resistance >= NEON_FLOW.phases[index].resistance);
+  });
+
+  const start = phaseAtDistance(NEON_FLOW_5K, 0);
+  assert.equal(start?.phase.id, 'segment-warmup');
+  assert.equal(start?.totalRemaining, 5000);
+  assert.equal(
+    phaseAtDistance(NEON_FLOW_5K, 1000)?.phase.id,
+    'segment-climb-1',
+  );
+  assert.equal(phaseAtDistance(NEON_FLOW_5K, 5000), null);
 });
 
 test('phaseAtDistance hits distance boundaries exactly', () => {

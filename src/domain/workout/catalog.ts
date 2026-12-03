@@ -139,4 +139,50 @@ export const NEON_FLOW: DistanceWorkoutProgram = {
   ],
 };
 
-export const PROGRAMS: WorkoutProgram[] = [CADENCE_HIIT, NEON_FLOW];
+/**
+ * A beginner-friendly 5 km distance time trial. It follows Neon Flow's
+ * four-segment arc with slightly firmer resistance targets.
+ */
+export const NEON_FLOW_5K: DistanceWorkoutProgram = {
+  id: 'neon-flow-50',
+  name: 'Neon Flow 5K',
+  description:
+    'A beginner-friendly 5 km arcade time trial. The longer companion to Neon Flow, with slightly firmer resistance targets; the last 200 m before a new segment is free for adjusting.',
+  metric: 'distance',
+  phases: [
+    {
+      id: 'segment-warmup',
+      title: 'Warm-Up',
+      kind: 'warmup',
+      distanceM: 1000,
+      resistance: 32,
+    },
+    {
+      id: 'segment-climb-1',
+      title: 'First Climb',
+      kind: 'interval',
+      distanceM: 1500,
+      resistance: 47,
+    },
+    {
+      id: 'segment-power',
+      title: 'Power Push',
+      kind: 'interval',
+      distanceM: 1500,
+      resistance: 52,
+    },
+    {
+      id: 'segment-cooldown',
+      title: 'Cool-Down',
+      kind: 'cooldown',
+      distanceM: 1000,
+      resistance: 20,
+    },
+  ],
+};
+
+export const PROGRAMS: WorkoutProgram[] = [
+  CADENCE_HIIT,
+  NEON_FLOW,
+  NEON_FLOW_5K,
+];
