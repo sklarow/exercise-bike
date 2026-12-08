@@ -8,13 +8,21 @@ import {
   formatRpm,
 } from '../../format/workout';
 import {
+  CADENCE_BLOOM,
   CADENCE_HIIT,
   DISTANCE_FREE_WINDOW_M,
   DISTANCE_RESISTANCE_TOLERANCE,
+  NEON_CLIMB,
   NEON_FLOW,
   NEON_FLOW_5K,
+  NEON_FLOW_6K,
+  NEON_FLOW_8K,
+  NEON_START,
+  PROGRAMS,
   distanceResistanceBand,
   distanceResistanceOnTarget,
+  isDistancePhase,
+  isDistanceProgram,
   phaseAt,
   phaseAtDistance,
   programDistance,
@@ -167,4 +175,155 @@ test('distance phases show an exact target but accept a one-level tolerance', ()
   assert.equal(distanceResistanceOnTarget(first, undefined), false);
   assert.equal(distanceResistanceOnTarget(first, Number.NaN), false);
   assert.equal(formatResistanceTarget(CADENCE_HIIT.phases[0]), '30–40');
+});
+
+test('catalog order and ids are stable', () => {
+  assert.deepEqual(
+    PROGRAMS.map((program) => [program.id, program.name]),
+    [
+      ['neon-start-10', 'Neon Start'],
+      ['cadence-bloom-12', 'Cadence Bloom'],
+      ['neon-climb-15', 'Neon Climb'],
+      ['cadence-hiit-10', 'Cadence HIIT'],
+      ['neon-flow-30', 'Neon Flow'],
+      ['neon-flow-50', 'Neon Flow 5K'],
+      ['neon-flow-60', 'Neon Flow 6K'],
+      ['neon-flow-80', 'Neon Flow 8K'],
+    ],
+  );
+  assert.equal(new Set(PROGRAMS.map((program) => program.id)).size, PROGRAMS.length);
+});
+
+test('catalog programs share well-formed phase structure', () => {
+  for (const program of PROGRAMS) {
+    assert.ok(program.phases.length > 0);
+    assert.equal(program.phases[0].kind, 'warmup');
+    assert.equal(program.phases[program.phases.length - 1].kind, 'cooldown');
+    assert.equal(
+      new Set(program.phases.map((phase) => phase.id)).size,
+      program.phases.length,
+    );
+    for (const phase of program.phases) {
+      assert.ok(phase.id.length > 0);
+      assert.ok(phase.title.length > 0);
+      assert.equal(isDistancePhase(phase), isDistanceProgram(program));
+      if (isDistancePhase(phase)) {
+        assert.ok(Number.isInteger(phase.resistance));
+        assert.ok(phase.resistance >= 0 && phase.resistance <= 100);
+        assert.ok(phase.distanceM > DISTANCE_FREE_WINDOW_M);
+        assert.ok(phase.distanceM >= 700);
+        assert.equal(phase.distanceM % 10, 0);
+      } else {
+        assert.ok(Number.isInteger(phase.durationSec) && phase.durationSec > 0);
+        assert.ok(phase.rpm[0] > 0 && phase.rpm[0] <= phase.rpm[1]);
+        assert.ok(
+          phase.effort[0] >= 0 &&
+            phase.effort[0] <= phase.effort[1] &&
+            phase.effort[1] <= 10,
+        );
+        const [low, high] = resistanceBand(phase);
+        assert.ok(low >= 0 && high <= 100);
+        assert.ok(phase.focus.length > 0);
+      }
+    }
+  }
+});
+
+test('beginner timed programs are gentle and whole-minute', () => {
+  const cases = [
+    {
+      program: NEON_START,
+      durations: [180, 90, 60, 90, 60, 120],
+      intervals: 2,
+      recoveries: 2,
+    },
+    {
+      program: CADENCE_BLOOM,
+      durations: [120, 60, 60, 60, 60, 60, 60, 60, 180],
+      intervals: 4,
+      recoveries: 3,
+    },
+    {
+      program: NEON_CLIMB,
+      durations: [180, 120, 120, 120, 120, 240],
+      intervals: 2,
+      recoveries: 2,
+    },
+  ];
+
+  for (const { program, durations, intervals, recoveries } of cases) {
+    assert.equal(program.metric, 'time');
+    assert.deepEqual(
+      program.phases.map((phase) => phase.durationSec),
+      durations,
+    );
+    assert.equal(programDuration(program), durations.reduce((a, b) => a + b, 0));
+    assert.equal(programDuration(program) % 60, 0);
+    assert.equal(
+      program.phases.filter((phase) => phase.kind === 'interval').length,
+      intervals,
+    );
+    assert.equal(
+      program.phases.filter((phase) => phase.kind === 'recovery').length,
+      recoveries,
+    );
+    for (const phase of program.phases) {
+      assert.ok(phase.durationSec >= 30);
+      assert.ok(phase.rpm[1] <= 85);
+      assert.ok(phase.effort[1] <= 5.5);
+      const [, high] = resistanceBand(phase);
+      assert.ok(high <= 55);
+    }
+  }
+});
+
+test('beginner distance programs step from 6 km to 8 km', () => {
+  const cases = [
+    {
+      program: NEON_FLOW_6K,
+      titles: ['Warm-Up', 'First Glow', 'Power Push', 'Cool-Down'],
+      distances: [1000, 2000, 2000, 1000],
+      resistances: [30, 42, 46, 20],
+      total: 6000,
+      intervals: 2,
+    },
+    {
+      program: NEON_FLOW_8K,
+      titles: ['Warm-Up', 'First Glow', 'Power Push', 'Steady Glow', 'Cool-Down'],
+      distances: [1500, 2000, 2000, 1500, 1000],
+      resistances: [30, 40, 45, 38, 20],
+      total: 8000,
+      intervals: 3,
+    },
+  ];
+
+  for (const { program, titles, distances, resistances, total, intervals } of cases) {
+    assert.equal(program.metric, 'distance');
+    assert.deepEqual(
+      program.phases.map((phase) => phase.title),
+      titles,
+    );
+    assert.deepEqual(
+      program.phases.map((phase) => phase.distanceM),
+      distances,
+    );
+    assert.deepEqual(
+      program.phases.map((phase) => phase.resistance),
+      resistances,
+    );
+    assert.equal(programDistance(program), total);
+    assert.equal(programLength(program), total);
+    assert.equal(
+      program.phases.filter((phase) => phase.kind === 'interval').length,
+      intervals,
+    );
+
+    let cumulative = 0;
+    for (const phase of program.phases) {
+      assert.equal(phaseAtDistance(program, cumulative)?.phase.id, phase.id);
+      cumulative += phase.distanceM;
+    }
+    assert.equal(cumulative, total);
+    assert.equal(phaseAtDistance(program, total), null);
+  }
 });
