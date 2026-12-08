@@ -51,23 +51,12 @@
 
         <article class="card profile" aria-labelledby="profile-label">
           <div class="profile-copy">
-            <h2 class="label" id="profile-label">Heart rate profile</h2>
-            <p class="profile-note">Max HR = 220 − age. Used for training zones.</p>
+            <h2 class="label" id="profile-label">Rider profile</h2>
+            <p class="profile-note" id="metrics-profile-name">No profile selected</p>
           </div>
           <div class="profile-controls">
-            <label class="profile-age">
-              Age
-              <input
-                type="number"
-                id="age-input"
-                min="10"
-                max="100"
-                step="1"
-                inputmode="numeric"
-                value="35"
-              />
-            </label>
             <span class="profile-mhr">Max HR <b id="max-hr">185</b> bpm</span>
+            <button class="dashboard-button" id="metrics-edit-profile" type="button">Edit profile</button>
           </div>
         </article>
       </section>
@@ -175,6 +164,18 @@
               </svg>
             </button>
             <button
+              class="ride-control-button ride-control-end"
+              id="ride-end"
+              type="button"
+              aria-label="End ride"
+              title="Finish this ride and see your summary"
+              hidden
+            >
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                <path d="M6 3v18M7 4h11l-2.2 4L18 12H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <button
               class="ride-control-button ride-control-reset"
               id="ride-reset"
               type="button"
@@ -241,6 +242,13 @@
             </article>
           </div>
 
+          <div class="ride-move" id="ride-move">
+            <span class="ride-move-label">MOVE</span>
+            <span class="ride-move-value"><span id="ride-move-points">0</span><span class="ride-move-goal"> / 100</span></span>
+            <span class="ride-move-meter" aria-hidden="true"><span class="ride-move-fill" id="ride-move-fill"></span></span>
+            <span class="ride-move-session" id="ride-move-session"></span>
+          </div>
+
           <div class="ride-secondary">
             <div class="ride-metric ride-metric-secondary">
               <span class="ride-secondary-label">Power</span>
@@ -271,6 +279,8 @@
           </div>
         </div>
       </section>
+
+      <p class="ride-toast" id="ride-toast" role="status" aria-live="polite" hidden></p>
 
       <p class="hint" id="hint"></p>
     </main>

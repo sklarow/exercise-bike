@@ -14,6 +14,7 @@ import {
   findSavedDevice,
   gattUuid,
   listen,
+  SavedDeviceUnavailableError,
   type Cleanup,
 } from './web-bluetooth-utils';
 
@@ -30,7 +31,11 @@ export class WebBluetoothTelemetrySource implements TelemetrySource {
   private cleanups: Cleanup[] = [];
   private active = false;
 
-  constructor(private readonly savedDeviceId?: string) {}
+  constructor(
+    private readonly savedDeviceId?: string,
+    private readonly forcePair = false,
+    private readonly allowChooser = true,
+  ) {}
 
   subscribe(listener: (event: TelemetryEvent) => void): () => void {
     this.listeners.add(listener);
@@ -47,11 +52,17 @@ export class WebBluetoothTelemetrySource implements TelemetrySource {
       return this.info();
     }
 
-    let device = this.savedDeviceId
-      ? await findSavedDevice(this.savedDeviceId)
-      : undefined;
+    let device =
+      !this.forcePair && this.savedDeviceId
+        ? await findSavedDevice(this.savedDeviceId)
+        : undefined;
 
     if (!device) {
+      if (!this.allowChooser) {
+        throw new SavedDeviceUnavailableError(
+          'Saved bike is not available yet. Tap Reconnect to choose it.',
+        );
+      }
       device = await navigator.bluetooth.requestDevice({
         filters: [
           ...DEVICE_CONFIG.webNamePrefixes.map((namePrefix) => ({

@@ -3,6 +3,14 @@ import { FTMS_PROTOCOL } from '../../../src/config/protocol.config';
 
 export type Cleanup = () => void;
 
+/** Raised when a saved device cannot be found and a chooser is not allowed. */
+export class SavedDeviceUnavailableError extends Error {
+  constructor(message = 'Saved device is not available.') {
+    super(message);
+    this.name = 'SavedDeviceUnavailableError';
+  }
+}
+
 export function gattUuid(short: string): string {
   return `0000${short}-${FTMS_PROTOCOL.baseUuidSuffix}`;
 }

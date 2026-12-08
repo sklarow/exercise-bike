@@ -4,6 +4,8 @@
 @import './styles/views/ride.css';
 @import './styles/dev/simulation.css';
 @import './styles/views/programs.css';
+@import './styles/views/dashboard.css';
+@import './styles/views/profiles.css';
 @import './styles/components/program-modal.css';
 @import './styles/components/finish.css';
 @import './styles/components/confirm.css';

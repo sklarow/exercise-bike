@@ -2,19 +2,29 @@ import './styles.css';
 
 import { TELEMETRY_CONFIG } from '../../src/config/telemetry.config';
 import { WORKOUT_CONFIG } from '../../src/config/workout.config';
+import {
+  buildDashboardSummary,
+  recentWorkouts,
+} from '../../src/domain/dashboard/summary';
 import { gradeForPhase, gradeFromResistance } from '../../src/domain/elevation/grade';
-import { maxHeartRate } from '../../src/domain/metrics/heart-rate';
+import type { Profile, WorkoutRecord } from '../../src/domain/profile/types';
 import {
   isDistanceProgram,
   PROGRAMS,
   type WorkoutProgram,
 } from '../../src/domain/workout';
 import type { TelemetryActivity } from '../../src/ports/telemetry-source';
+import type { ProfileEditMode } from './ui/profile-edit-view';
+import {
+  ExerciseTracker,
+  type ExerciseSessionView,
+  type ScoringProfile,
+} from '../../src/services/exercise-tracker';
 import {
   SessionTracker,
   type SessionSnapshot,
 } from '../../src/services/session-tracker';
-import { ProfileService } from '../../src/services/profile';
+import { ProfilesService } from '../../src/services/profiles';
 import { HeartRateController } from '../../src/services/heart-rate-controller';
 import {
   TelemetryController,
@@ -25,7 +35,10 @@ import {
   type WorkoutSessionView,
   type WorkoutStatus,
 } from '../../src/services/workout-session';
-import { createLocalStorageAppStorage } from './adapters/local-storage';
+import {
+  createLocalStorageAppStorage,
+  createLocalStorageProfileStore,
+} from './adapters/local-storage';
 import {
   createHeartRateSource,
   createTelemetrySource,
@@ -35,6 +48,7 @@ import { RideSceneHost } from './render/host';
 import { APP_CONFIG, QUERY_PARAMS } from './config/app.config';
 import { isWebBluetoothSupported } from './platform/bluetooth-support';
 import { browserClock } from './platform/clock';
+import { browserWallClock } from './platform/wall-clock';
 import { PwaPlatform } from './platform/pwa';
 import { Store } from './state/store';
 import { ThemeController } from './theme/controller';
@@ -42,14 +56,21 @@ import { render } from './ui/index';
 import { getElements } from './ui/elements';
 import { resolveHeartRate } from './ui/heart-rate';
 import {
-  initProfile,
   renderHint,
   setConnectButton,
   setStrapButton,
   updateThemeButtonLabel,
 } from './ui/shell-view';
+import { initDashboardUI } from './ui/dashboard-view';
+import {
+  fillProfileForm,
+  readProfileDraft,
+  showProfileErrors,
+  updateProfilePreview,
+  validateForm,
+} from './ui/profile-edit-view';
 import { DialogController } from './ui/dialogs/dialog-controller';
-import type { ViewMode, ViewState } from './ui/types';
+import type { DashboardViewState, ViewMode, ViewState } from './ui/types';
 import {
   initProgramUI,
   populateProgramModal,
@@ -65,7 +86,12 @@ const els = getElements();
 const dialogs = new DialogController();
 const supported = isWebBluetoothSupported();
 const appStorage = createLocalStorageAppStorage();
-const profile = new ProfileService(appStorage);
+const profileStore = createLocalStorageProfileStore();
+const profiles = new ProfilesService(
+  profileStore,
+  browserWallClock,
+  () => crypto.randomUUID(),
+);
 const theme = new ThemeController(appStorage);
 theme.init();
 const pwa = new PwaPlatform();
@@ -82,24 +108,160 @@ const programSpeed =
     ? rawProgramSpeed
     : APP_CONFIG.defaultProgramSpeed;
 
-const savedHeartRateDeviceId = appStorage.loadHeartRateDeviceId();
+let savedConfirmation = '';
+
+function scoringFor(profile: Profile): ScoringProfile {
+  return {
+    profileId: profile.id,
+    maxHr: profiles.resolveMaxHeartRate(profile.id),
+    restingHr: profile.restingHr,
+    moderateWatts: profiles.moderateWatts(profile.id),
+  };
+}
+
+function makeDashboardState(
+  profile: Profile | undefined,
+  live: ExerciseSessionView | null,
+): DashboardViewState | undefined {
+  if (!profile) return undefined;
+  const todayKey = browserWallClock.localDateKey(
+    browserWallClock.nowEpochMs(),
+  );
+  return {
+    summary: buildDashboardSummary(
+      profile.workoutHistory,
+      todayKey,
+      live
+        ? {
+            dateKey: todayKey,
+            points: live.points,
+            activeSeconds: live.activeSeconds,
+          }
+        : undefined,
+    ),
+    recent: recentWorkouts(profile.workoutHistory, 10),
+    weightDue: profiles.weightReminderDue(profile.id),
+    ...(savedConfirmation ? { savedMessage: savedConfirmation } : {}),
+  };
+}
+
+const initialProfile = profiles.active();
 const viewStore = new Store<ViewState>({
   connection: 'disconnected',
   activity: 'unknown',
-  mode: 'ride',
+  mode: 'profiles',
   unsupported: !supported,
-  maxHeartRate: maxHeartRate(profile.getAge()),
-  savedDevice: appStorage.loadDeviceId() !== undefined,
+  maxHeartRate: profiles.resolveMaxHeartRate(),
+  savedDevice: initialProfile?.devices.bikeId !== undefined,
   strap: {
     connection: 'disconnected',
-    saved: savedHeartRateDeviceId !== undefined,
+    saved: initialProfile?.devices.heartRateId !== undefined,
+    skipped: initialProfile?.heartRatePreference === 'skip',
   },
+  profiles: profiles.list(),
+  activeProfileId: profiles.activeProfileId(),
+  ...(initialProfile ? { activeProfile: initialProfile } : {}),
+  dashboard: makeDashboardState(initialProfile, null),
+  move: null,
 });
 const view = (): ViewState => viewStore.get();
 viewStore.subscribe(() => refresh());
 
 const sessionTracker = new SessionTracker(browserClock);
+const exercise = new ExerciseTracker(
+  browserClock,
+  browserWallClock,
+  () => crypto.randomUUID(),
+  {
+    onChange: (session) => handleExerciseChange(session),
+    onCompleted: (record) => handleWorkoutCompleted(record),
+  },
+);
+syncExerciseProfile();
+profiles.subscribe(() => handleProfilesChange());
 let simulationPanel: SimulationPanel | undefined;
+
+function syncExerciseProfile(): void {
+  const active = profiles.active();
+  exercise.setProfile(active ? scoringFor(active) : null);
+}
+
+function syncExerciseContext(): void {
+  const programView = view().program;
+  const status = programView?.status;
+  const programActive =
+    programView !== undefined &&
+    (status === 'arming' ||
+      status === 'running' ||
+      status === 'auto-paused' ||
+      status === 'manual-paused');
+  exercise.setContext({
+    activity: view().activity,
+    paused: status === 'auto-paused' || status === 'manual-paused',
+    ...(programActive && programView
+      ? { program: { id: programView.program.id, name: programView.program.name } }
+      : {}),
+  });
+}
+
+function handleProfilesChange(): void {
+  const active = profiles.active();
+  syncExerciseProfile();
+  const strap = view().strap ?? { connection: 'disconnected' as const };
+  update({
+    profiles: profiles.list(),
+    activeProfileId: profiles.activeProfileId(),
+    ...(active ? { activeProfile: active } : { activeProfile: undefined }),
+    maxHeartRate: profiles.resolveMaxHeartRate(),
+    savedDevice: active?.devices.bikeId !== undefined,
+    strap: {
+      ...strap,
+      saved: active?.devices.heartRateId !== undefined,
+      skipped:
+        active?.heartRatePreference === 'skip' &&
+        strap.connection !== 'connected',
+    },
+    dashboard: makeDashboardState(active, exercise.view()),
+  });
+  if (
+    !active &&
+    view().mode !== 'profiles' &&
+    view().mode !== 'profile-edit'
+  ) {
+    setMode('profiles');
+  }
+}
+
+function handleExerciseChange(session: ExerciseSessionView | null): void {
+  update({
+    move: session,
+    dashboard: makeDashboardState(profiles.active(), session),
+  });
+}
+
+function handleWorkoutCompleted(record: WorkoutRecord): void {
+  const owner = profiles
+    .list()
+    .find((profile) => profile.id === record.profileId);
+  if (!owner) return;
+  const active = profiles.active();
+  const idleSaved = record.endedReason === 'idle';
+  if (idleSaved && active?.id === record.profileId) {
+    savedConfirmation = 'Workout saved to your history.';
+  }
+  profiles.recordWorkout(record);
+  els.shell.programLive.textContent = `Workout saved: ${record.pointsEarned} Move Points.`;
+  if (idleSaved && active?.id === record.profileId) {
+    resetSessionStats(true);
+    setMode('dashboard');
+    window.setTimeout(() => {
+      savedConfirmation = '';
+      update({
+        dashboard: makeDashboardState(profiles.active(), exercise.view()),
+      });
+    }, 5_000);
+  }
+}
 
 let lastProgramStatus: WorkoutStatus | null = null;
 let celebrationStop: (() => void) | undefined;
@@ -184,6 +346,7 @@ const telemetry = new TelemetryController(
     onActivity: (activity) => {
       update({ activity });
       programPlayer.setActive(isActivityActive());
+      syncExerciseContext();
     },
     onBattery: (level) => update({ battery: level }),
     onDisconnected: () => handleTelemetryDisconnected(),
@@ -206,7 +369,7 @@ browserClock.every(1_000, () => {
   feedRideScene();
 });
 
-initProfile(els.metrics, profile, (maxHr) => update({ maxHeartRate: maxHr }));
+initDashboardUI(els.dashboard);
 initProgramUI(els.programs);
 updateThemeButtonLabel(els.shell.themeToggle, theme);
 
@@ -229,6 +392,19 @@ function errorMessage(error: unknown): string {
 
 function announceStrap(message: string): void {
   els.shell.strapLive.textContent = message;
+}
+
+let rideToastTimer: number | undefined;
+
+/** Short visible status for ride actions that would otherwise only reach SRs. */
+function showRideToast(message: string): void {
+  els.ride.rideToast.textContent = message;
+  els.ride.rideToast.hidden = false;
+  window.clearTimeout(rideToastTimer);
+  rideToastTimer = window.setTimeout(() => {
+    els.ride.rideToast.hidden = true;
+    els.ride.rideToast.textContent = '';
+  }, 3_000);
 }
 
 function refresh(): void {
@@ -344,10 +520,7 @@ function feedRideScene(): void {
     view().bike?.instantaneousCadence ?? 0,
     view().bike?.totalDistance,
   );
-  rideScene?.setHeartRate(
-    effectiveHeartRate(),
-    maxHeartRate(profile.getAge()),
-  );
+  rideScene?.setHeartRate(effectiveHeartRate(), view().maxHeartRate);
   feedRideGrade();
 }
 
@@ -374,6 +547,15 @@ function applySession(
     snapshot?.bike.resistanceLevel,
     snapshot?.bike.instantaneousCadence,
   );
+  const summaryVisible =
+    view().programFinish !== undefined ||
+    view().freeRideSummary !== undefined;
+  if (!summaryVisible) {
+    // Move Points accrue only during a ride. Browsing the dashboard while the
+    // pedals turn must not start a workout.
+    if (snapshot && view().mode === 'ride') exercise.observe(snapshot);
+    syncExerciseContext();
+  }
   feedRideScene();
 }
 
@@ -410,11 +592,15 @@ function handleProgramChange(program: WorkoutSessionView | null): void {
     lastProgramStatus = null;
     stopCelebration();
     update({ program, programScore: undefined, programFinish: undefined });
+    syncExerciseContext();
     feedRideGrade();
     return;
   }
 
   const distanceProgram = isDistanceProgram(program.program);
+  if (status === 'finished' && lastProgramStatus !== 'finished') {
+    exercise.programFinished();
+  }
 
   if (status === 'arming') {
     stopCelebration();
@@ -453,41 +639,81 @@ function handleProgramChange(program: WorkoutSessionView | null): void {
   }
 
   lastProgramStatus = status;
+  syncExerciseContext();
   feedRideGrade();
 }
 
-async function connect(): Promise<void> {
-  update({ connection: 'connecting', error: undefined, averages: undefined });
+interface ConnectionOptions {
+  allowChooser?: boolean;
+  forcePair?: boolean;
+  silent?: boolean;
+  profileId?: string;
+}
+
+function targetProfile(profileId?: string): Profile | undefined {
+  const id = profileId ?? profiles.activeProfileId();
+  return id ? profiles.list().find((candidate) => candidate.id === id) : undefined;
+}
+
+async function connect(options: ConnectionOptions = {}): Promise<boolean> {
+  const target = targetProfile(options.profileId);
+  if (!target) {
+    setMode('profiles');
+    return false;
+  }
+  update({
+    connection: 'connecting',
+    ...(options.silent ? {} : { error: undefined }),
+    averages: undefined,
+  });
   clearSessionStats();
   sessionTracker.resetAverages();
   programPlayer.setActive(false);
 
   const choice = createTelemetrySource({
     mock: false,
-    savedDeviceId: appStorage.loadDeviceId(),
+    savedDeviceId: target.devices.bikeId,
+    forcePair: options.forcePair === true,
+    allowChooser: options.allowChooser !== false,
     clock: browserClock,
   });
 
   try {
     const info = await telemetry.connect(choice.source);
     if (info.deviceId) {
-      appStorage.saveDeviceId(info.deviceId);
+      profiles.setBikeDevice(target.id, info.deviceId, info.deviceName);
       update({ savedDevice: true });
     }
-    update({ connection: 'connected', simulated: false });
+    update({ connection: 'connected', simulated: false, error: undefined });
     programPlayer.setActive(isActivityActive());
     await pwa.acquireWakeLock();
+    return true;
   } catch (error) {
     programPlayer.setActive(false);
-    update({
-      connection: 'disconnected',
-      simulated: false,
-      error: errorMessage(error),
-    });
+    const message = errorMessage(error);
+    if (options.silent) {
+      update({
+        connection: 'disconnected',
+        simulated: false,
+        deviceCheck: {
+          visible: true,
+          attempting: false,
+          message,
+        },
+      });
+    } else {
+      update({
+        connection: 'disconnected',
+        simulated: false,
+        error: message,
+      });
+    }
+    return false;
   }
 }
 
 function disconnect(): void {
+  exercise.end('disconnect');
   telemetry.disconnect();
   programPlayer.setActive(false);
   sessionTracker.resetAverages();
@@ -502,6 +728,7 @@ function disconnect(): void {
 }
 
 function handleTelemetryDisconnected(): void {
+  exercise.end('disconnect');
   programPlayer.setActive(false);
   sessionTracker.resetAverages();
   resetRideScene();
@@ -513,24 +740,38 @@ function handleTelemetryDisconnected(): void {
   });
 }
 
-async function connectStrap(forcePair = false): Promise<void> {
-  if (view().simulated) return;
+async function connectStrap(
+  forcePair = false,
+  options: ConnectionOptions = {},
+): Promise<boolean> {
+  if (view().simulated) return false;
+  const target = targetProfile(options.profileId);
+  if (!target) return false;
   const current = view().strap ?? { connection: 'disconnected' as const };
   update({
-    strap: { ...current, connection: 'connecting', error: undefined },
+    strap: {
+      ...current,
+      connection: 'connecting',
+      ...(options.silent ? {} : { error: undefined }),
+      skipped: false,
+    },
   });
 
   try {
     const source = createHeartRateSource({
       mock: false,
-      savedDeviceId: forcePair
-        ? undefined
-        : appStorage.loadHeartRateDeviceId(),
+      savedDeviceId: forcePair ? undefined : target.devices.heartRateId,
       forcePair,
+      allowChooser: options.allowChooser !== false,
       clock: browserClock,
     });
     const info = await heartRate.connect(source);
-    if (info.deviceId) appStorage.saveHeartRateDeviceId(info.deviceId);
+    if (info.deviceId) {
+      profiles.setHeartRateDevice(target.id, info.deviceId, info.deviceName);
+    }
+    if (target.heartRatePreference === 'skip') {
+      profiles.setHeartRatePreference(target.id, 'ask');
+    }
 
     const strap = view().strap ?? { connection: 'connected' as const };
     update({
@@ -541,21 +782,42 @@ async function connectStrap(forcePair = false): Promise<void> {
         sensorLocation: info.sensorLocation,
         saved: Boolean(info.deviceId),
         error: undefined,
+        skipped: false,
       },
     });
+    return true;
   } catch (error) {
     const strap = view().strap ?? { connection: 'disconnected' as const };
     const message = errorMessage(error);
-    update({
-      strap: {
-        ...strap,
-        connection: 'disconnected',
-        bpm: undefined,
-        error: message,
-      },
-      heartRateOrigin: undefined,
-    });
-    announceStrap(`Chest strap connection failed: ${message}`);
+    if (options.silent) {
+      update({
+        strap: {
+          ...strap,
+          connection: 'disconnected',
+          bpm: undefined,
+          error: undefined,
+          skipped: false,
+        },
+        deviceCheck: {
+          visible: view().deviceCheck?.visible === true,
+          attempting: false,
+          message,
+        },
+      });
+    } else {
+      update({
+        strap: {
+          ...strap,
+          connection: 'disconnected',
+          bpm: undefined,
+          error: message,
+          skipped: false,
+        },
+        heartRateOrigin: undefined,
+      });
+      announceStrap(`Chest strap connection failed: ${message}`);
+    }
+    return false;
   }
 }
 
@@ -569,6 +831,7 @@ function disconnectStrap(): void {
       bpm: undefined,
       contact: undefined,
       error: undefined,
+      skipped: false,
     },
     heartRateOrigin: undefined,
   });
@@ -577,25 +840,40 @@ function disconnectStrap(): void {
 function pairNewStrap(): void {
   if (view().simulated) return;
   closeStrapHelp(false);
-  disconnectStrap();
-  appStorage.clearHeartRateDeviceId();
-  void connectStrap(true);
+  heartRate.disconnect();
+  void connectStrap(true, { allowChooser: true });
 }
 
 function forgetStrap(): void {
   if (view().simulated) return;
+  const target = profiles.active();
   closeStrapHelp(false);
-  disconnectStrap();
-  appStorage.clearHeartRateDeviceId();
+  heartRate.disconnect();
+  if (target) profiles.clearHeartRateDevice(target.id);
   update({
     strap: {
       connection: 'disconnected',
       saved: false,
       simulated: false,
+      skipped: false,
     },
     heartRateOrigin: undefined,
   });
   announceStrap('Saved chest strap forgotten.');
+}
+
+function pairNewBike(): void {
+  telemetry.disconnect();
+  void connect({ forcePair: true, allowChooser: true });
+}
+
+function forgetBike(): void {
+  const target = profiles.active();
+  if (!target) return;
+  if (view().connection === 'connected') telemetry.disconnect();
+  profiles.clearBikeDevice(target.id);
+  update({ savedDevice: false, connection: 'disconnected', activity: 'unknown' });
+  announceStrap('Saved bike forgotten.');
 }
 
 async function startSimulation(): Promise<void> {
@@ -613,8 +891,9 @@ async function startSimulation(): Promise<void> {
         activity: 'riding',
         strap: { connection: 'connecting', simulated: true, saved: false },
       });
-      simulationPanel = new SimulationPanel(choice.simulation, () =>
-        profile.getAge(),
+      simulationPanel = new SimulationPanel(
+        choice.simulation,
+        () => view().maxHeartRate,
       );
       const heartRateSource = createHeartRateSource({
         mock: true,
@@ -640,13 +919,15 @@ async function startSimulation(): Promise<void> {
     simulationPanel?.dispose();
     simulationPanel = undefined;
     telemetry.disconnect();
+    const active = profiles.active();
     update({
       simulated: false,
       connection: 'disconnected',
       error: errorMessage(error),
       strap: {
         connection: 'disconnected',
-        saved: appStorage.loadHeartRateDeviceId() !== undefined,
+        saved: active?.devices.heartRateId !== undefined,
+        skipped: active?.heartRatePreference === 'skip',
       },
     });
   }
@@ -654,6 +935,7 @@ async function startSimulation(): Promise<void> {
 
 function stopSimulation(): void {
   if (!view().simulated) return;
+  exercise.end('disconnect');
   simulationPanel?.dispose();
   simulationPanel = undefined;
   heartRate.disconnect();
@@ -662,6 +944,7 @@ function stopSimulation(): void {
   sessionTracker.resetAverages();
   programPlayer.setActive(false);
   resetRideScene();
+  const active = profiles.active();
   update({
     simulated: false,
     connection: 'disconnected',
@@ -671,7 +954,8 @@ function stopSimulation(): void {
     heartRateOrigin: undefined,
     strap: {
       connection: 'disconnected',
-      saved: appStorage.loadHeartRateDeviceId() !== undefined,
+      saved: active?.devices.heartRateId !== undefined,
+      skipped: active?.heartRatePreference === 'skip',
     },
   });
 }
@@ -754,12 +1038,29 @@ els.shell.menuClose.addEventListener('click', () => setMenuOpen(false));
 for (const tab of els.shell.viewTabs) {
   tab.addEventListener('click', () => {
     const target = tab.dataset.view;
-    if (target === 'metrics' || target === 'programs' || target === 'ride') {
+    if (
+      target === 'dashboard' ||
+      target === 'metrics' ||
+      target === 'programs'
+    ) {
       setMode(target);
       setMenuOpen(false);
     }
   });
 }
+els.shell.profileButton.addEventListener('click', () => {
+  setMode('profiles');
+  setMenuOpen(false);
+});
+els.metrics.editProfile.addEventListener('click', () => {
+  openProfileEdit(profiles.activeProfileId());
+});
+els.dashboard.editProfile.addEventListener('click', () => {
+  openProfileEdit(profiles.activeProfileId());
+});
+els.dashboard.switchProfile.addEventListener('click', () => setMode('profiles'));
+els.dashboard.bikeChip.addEventListener('click', () => openDeviceCheck());
+els.dashboard.hrChip.addEventListener('click', () => openDeviceCheck());
 
 function toggleProgramPause(): void {
   const status = view().program?.status;
@@ -770,9 +1071,11 @@ function toggleProgramPause(): void {
 function startProgram(program: WorkoutProgram): void {
   closeProgramModal(false);
   resetProgramDetails(els.programs);
+  exercise.programStarted({ id: program.id, name: program.name });
   resetSessionStats();
   programPlayer.setActive(isActivityActive());
   programPlayer.start(program);
+  syncExerciseContext();
   setMode('ride');
   els.shell.menuToggle.focus();
 }
@@ -805,8 +1108,15 @@ function openStopConfirm(trigger: HTMLElement): void {
   if (status === 'finished') {
     programPlayer.stop();
     resetSessionStats();
+    setMode('dashboard');
     return;
   }
+  const session = exercise.view();
+  const canSave = session !== null && session.activeSeconds >= 30;
+  els.dialogs.stopConfirmSave.hidden = !canSave;
+  els.dialogs.stopConfirmBody.textContent = canSave
+    ? "Save the workout you've earned, or discard it along with the program progress?"
+    : 'This workout is too short to save. Discard it along with the program progress?';
   dialogs.show({
     element: els.dialogs.stopConfirm,
     dismissOnBackdrop: true,
@@ -820,8 +1130,18 @@ function closeStopConfirm(refocus = true): void {
   dialogs.close(els.dialogs.stopConfirm, refocus);
 }
 
-function confirmStopProgram(): void {
+function confirmStopProgram(save: boolean): void {
   closeStopConfirm(false);
+  const record = exercise.stopProgram(save);
+  if (save) {
+    const message = record
+      ? `Workout saved: ${record.pointsEarned} Move Points.`
+      : 'Ride too short to save.';
+    els.shell.programLive.textContent = message;
+    showRideToast(message);
+  } else {
+    showRideToast('Workout discarded.');
+  }
   programPlayer.stop();
   resetSessionStats();
   els.shell.menuToggle.focus();
@@ -843,8 +1163,512 @@ function closeResetConfirm(refocus = true): void {
 
 function confirmResetRide(): void {
   closeResetConfirm();
+  exercise.resetFreeRide();
   resetSessionStats(true);
 }
+
+function endFreeRide(): void {
+  const live = exercise.view();
+  const record = exercise.finishFreeRide();
+  if (!record) {
+    if (live?.kind === 'free') {
+      // Under the 30-second minimum: close the ride instead of leaving the
+      // rider on a screen where End Ride appears to do nothing.
+      const message = 'Ride discarded — under 30 seconds.';
+      els.shell.programLive.textContent = 'Ride discarded: under 30 seconds.';
+      setMode('dashboard');
+      resetSessionStats(true);
+      showRideToast(message);
+      return;
+    }
+    showRideToast('No ride in progress.');
+    return;
+  }
+  update({ freeRideSummary: record });
+}
+
+function finishFreeRideSummary(): void {
+  update({ freeRideSummary: undefined });
+  resetSessionStats(true);
+  setMode('dashboard');
+  els.shell.menuToggle.focus();
+}
+
+let profileEditMode: ProfileEditMode = 'create';
+let editingProfileId: string | null = null;
+let profileEditReturnMode: ViewMode = 'profiles';
+let pendingDeleteProfileId: string | null = null;
+
+function todayKey(): string {
+  return browserWallClock.localDateKey(browserWallClock.nowEpochMs());
+}
+
+function openProfileEdit(profileId: string | null): void {
+  if (profileId === null && exercise.view()) {
+    const message = 'Finish the current ride before adding a profile.';
+    els.profiles.hint.textContent = message;
+    els.profiles.hint.dataset.state = 'warning';
+    window.setTimeout(() => {
+      els.profiles.hint.textContent = 'Tap a profile to continue.';
+      delete els.profiles.hint.dataset.state;
+    }, 4_000);
+    return;
+  }
+  const profile = profileId
+    ? profiles.list().find((candidate) => candidate.id === profileId)
+    : undefined;
+  if (profileId !== null && !profile) return;
+  profileEditMode = profile ? 'edit' : 'create';
+  editingProfileId = profile?.id ?? null;
+  const origin = view().mode;
+  profileEditReturnMode =
+    origin === 'dashboard' || origin === 'metrics' || origin === 'programs'
+      ? origin
+      : 'profiles';
+  fillProfileForm(els.profileEdit, profile, profileEditMode, todayKey());
+  setMode('profile-edit');
+}
+
+function closeProfileEdit(): void {
+  setMode(profileEditReturnMode);
+}
+
+function refreshEditDeviceLabels(): void {
+  const profile = editingProfileId
+    ? profiles.list().find((candidate) => candidate.id === editingProfileId)
+    : undefined;
+  els.profileEdit.bike.textContent =
+    profile?.devices.bikeName ??
+    (profile?.devices.bikeId ? 'Saved bike' : 'Not paired');
+  els.profileEdit.strap.textContent =
+    profile?.devices.heartRateName ??
+    (profile?.devices.heartRateId ? 'Saved strap' : 'Not paired');
+}
+
+function parseOptional(value: string): number | undefined {
+  if (value.trim() === '') return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function saveProfile(): void {
+  const validation = validateForm(els.profileEdit, todayKey());
+  if (!validation.valid) {
+    showProfileErrors(els.profileEdit, validation.errors);
+    return;
+  }
+  const draft = readProfileDraft(els.profileEdit);
+  const weight = parseOptional(draft.weight);
+  const height = parseOptional(draft.height);
+  const resting = parseOptional(draft.restingHr) ?? 70;
+  const maxOverride = parseOptional(draft.maxHeartRateOverride);
+  const manual = parseOptional(draft.manualWatts);
+  const dateOfBirth = draft.dateOfBirth.trim() === '' ? undefined : draft.dateOfBirth;
+
+  if (profileEditMode === 'create') {
+    profiles.create({
+      name: draft.name,
+      ...(dateOfBirth ? { dateOfBirth } : {}),
+      ...(weight !== undefined ? { weightKg: weight } : {}),
+      ...(height !== undefined ? { heightCm: height } : {}),
+      sex: draft.sex,
+      ...(maxOverride !== undefined
+        ? { maxHeartRateOverride: maxOverride }
+        : {}),
+      restingHr: resting,
+      vibeTheme: draft.vibeTheme,
+    });
+  } else if (editingProfileId) {
+    profiles.update(editingProfileId, {
+      name: draft.name,
+      dateOfBirth: dateOfBirth ?? null,
+      weightKg: weight ?? null,
+      heightCm: height ?? null,
+      sex: draft.sex,
+      maxHeartRateOverride: maxOverride ?? null,
+      restingHr: resting,
+      vibeTheme: draft.vibeTheme,
+      calibrationMode: draft.calibrationMode,
+      manualWatts: draft.calibrationMode === 'manual' ? manual ?? null : null,
+      heartRatePreference: els.profileEdit.heartRatePreference.value as
+        | 'ask'
+        | 'strap'
+        | 'skip',
+    });
+  }
+  if (profiles.hasSaveError()) {
+    showProfileErrors(els.profileEdit, [
+      'Profile saved in memory, but this browser could not persist it.',
+    ]);
+    return;
+  }
+  closeProfileEdit();
+}
+
+function openDeleteProfileConfirm(
+  profileId: string,
+  trigger: HTMLElement,
+): void {
+  const profile = profiles.list().find((candidate) => candidate.id === profileId);
+  if (!profile) return;
+  pendingDeleteProfileId = profileId;
+  els.dialogs.profileDeleteBody.textContent = `Delete ${profile.name}? Its workout history, saved devices, and calibration will be removed.`;
+  dialogs.show({
+    element: els.dialogs.profileDeleteConfirm,
+    dismissOnBackdrop: true,
+    initialFocus: els.dialogs.profileDeleteCancel,
+    returnFocus: () => visibleFocus(trigger) ?? els.shell.menuToggle,
+  });
+}
+
+function closeDeleteProfileConfirm(refocus = true): void {
+  if (els.dialogs.profileDeleteConfirm.hidden) return;
+  dialogs.close(els.dialogs.profileDeleteConfirm, refocus);
+}
+
+function confirmDeleteProfile(): void {
+  const id = pendingDeleteProfileId;
+  closeDeleteProfileConfirm(false);
+  pendingDeleteProfileId = null;
+  if (!id) return;
+  const name = profiles.list().find((profile) => profile.id === id)?.name;
+  // The rider chose to delete the profile; the live ride it owns has nowhere
+  // to go, so drop it and stop any program rather than blocking the deletion.
+  const droppedRide = exercise.view()?.profileId === id;
+  if (droppedRide) {
+    exercise.discard();
+    const status = view().program?.status;
+    if (
+      status === 'arming' ||
+      status === 'running' ||
+      status === 'auto-paused' ||
+      status === 'manual-paused'
+    ) {
+      programPlayer.stop();
+    }
+    resetSessionStats(true);
+  }
+  profiles.remove(id);
+  setMode('profiles');
+  els.shell.menuToggle.focus();
+  showRideToast(
+    droppedRide
+      ? `${name ?? 'Profile'} deleted; the current ride was discarded.`
+      : `${name ?? 'Profile'} deleted.`,
+  );
+}
+
+async function pairEditingBike(): Promise<void> {
+  if (!editingProfileId) return;
+  await connect({
+    forcePair: true,
+    allowChooser: true,
+    silent: true,
+    profileId: editingProfileId,
+  });
+  refreshEditDeviceLabels();
+}
+
+async function pairEditingStrap(): Promise<void> {
+  if (!editingProfileId) return;
+  heartRate.disconnect();
+  await connectStrap(true, {
+    allowChooser: true,
+    silent: true,
+    profileId: editingProfileId,
+  });
+  refreshEditDeviceLabels();
+}
+
+function forgetEditingBike(): void {
+  if (!editingProfileId) return;
+  profiles.clearBikeDevice(editingProfileId);
+  refreshEditDeviceLabels();
+}
+
+function forgetEditingStrap(): void {
+  if (!editingProfileId) return;
+  heartRate.disconnect();
+  profiles.clearHeartRateDevice(editingProfileId);
+  refreshEditDeviceLabels();
+}
+
+function selectProfile(profileId: string): void {
+  const session = exercise.view();
+  if (session && session.profileId !== profileId) {
+    const message = 'Finish the current ride before switching profiles.';
+    els.shell.programLive.textContent = message;
+    els.profiles.hint.textContent = message;
+    els.profiles.hint.dataset.state = 'warning';
+    window.setTimeout(() => {
+      els.profiles.hint.textContent = 'Tap a profile to continue.';
+      delete els.profiles.hint.dataset.state;
+    }, 4_000);
+    return;
+  }
+  els.profiles.hint.textContent = 'Tap a profile to continue.';
+  delete els.profiles.hint.dataset.state;
+  if (!profiles.setActive(profileId)) return;
+  setMenuOpen(false);
+  setMode('profiles');
+  openDeviceCheck();
+}
+
+function openDeviceCheck(): void {
+  if (!profiles.active()) {
+    setMode('profiles');
+    return;
+  }
+  update({
+    deviceCheck: { visible: true, attempting: true, message: '' },
+  });
+  dialogs.show({
+    element: els.deviceCheck.deviceCheck,
+    dismissOnBackdrop: false,
+    initialFocus: els.deviceCheck.continueButton,
+    returnFocus: () => els.shell.menuToggle,
+  });
+  void attemptSavedDevices();
+}
+
+function closeDeviceCheck(): void {
+  if (els.deviceCheck.deviceCheck.hidden) return;
+  dialogs.close(els.deviceCheck.deviceCheck, false);
+  update({ deviceCheck: { visible: false, attempting: false } });
+}
+
+async function attemptSavedDevices(): Promise<void> {
+  const active = profiles.active();
+  if (!active) {
+    closeDeviceCheck();
+    return;
+  }
+  if (view().simulated) {
+    update({
+      deviceCheck: {
+        visible: true,
+        attempting: false,
+        message:
+          active.heartRatePreference === 'skip'
+            ? 'Simulated bike is ready. HR monitor is off.'
+            : 'Simulated bike and strap are ready.',
+      },
+    });
+    return;
+  }
+
+  let bikeReady = view().connection === 'connected';
+  if (!bikeReady && active.devices.bikeId) {
+    bikeReady = await connect({
+      allowChooser: false,
+      silent: true,
+      profileId: active.id,
+    });
+  }
+  let hrReady =
+    view().strap?.connection === 'connected' ||
+    active.heartRatePreference === 'skip';
+  if (
+    !hrReady &&
+    active.devices.heartRateId &&
+    active.heartRatePreference !== 'skip'
+  ) {
+    hrReady = await connectStrap(false, {
+      allowChooser: false,
+      silent: true,
+      profileId: active.id,
+    });
+  }
+
+  const parts: string[] = [];
+  if (bikeReady) parts.push('Bike ready');
+  else if (active.devices.bikeId) parts.push('Tap Reconnect for the bike');
+  else parts.push('Pair a bike');
+  if (active.heartRatePreference === 'skip') parts.push('No HR monitor');
+  else if (hrReady) parts.push('HR ready');
+  else if (active.devices.heartRateId) parts.push('Tap Reconnect for the strap');
+  else parts.push('Pair a strap or ride without HR');
+  update({
+    deviceCheck: {
+      visible: true,
+      attempting: false,
+      message: parts.join(' · '),
+    },
+  });
+}
+
+async function reconnectBikeFromCheck(): Promise<void> {
+  const active = profiles.active();
+  if (!active) return;
+  update({ deviceCheck: { visible: true, attempting: true } });
+  const ok = await connect({
+    allowChooser: true,
+    silent: true,
+    profileId: active.id,
+  });
+  update({
+    deviceCheck: {
+      visible: true,
+      attempting: false,
+      message: ok ? 'Bike connected.' : 'Bike connection was not completed.',
+    },
+  });
+}
+
+async function reconnectStrapFromCheck(): Promise<void> {
+  const active = profiles.active();
+  if (!active) return;
+  update({ deviceCheck: { visible: true, attempting: true } });
+  const ok = await connectStrap(false, {
+    allowChooser: true,
+    silent: true,
+    profileId: active.id,
+  });
+  update({
+    deviceCheck: {
+      visible: true,
+      attempting: false,
+      message: ok ? 'HR strap connected.' : 'HR strap connection was not completed.',
+    },
+  });
+}
+
+function toggleHeartRatePreference(): void {
+  const active = profiles.active();
+  if (!active) return;
+  if (active.heartRatePreference === 'skip') {
+    profiles.setHeartRatePreference(active.id, 'ask');
+    if (view().deviceCheck?.visible) void attemptSavedDevices();
+    return;
+  }
+  profiles.setHeartRatePreference(active.id, 'skip');
+  if (view().strap?.connection === 'connected') disconnectStrap();
+  const strap = view().strap ?? { connection: 'disconnected' as const };
+  update({
+    strap: { ...strap, connection: 'disconnected', skipped: true, bpm: undefined },
+    heartRateOrigin: undefined,
+  });
+  if (view().deviceCheck?.visible) void attemptSavedDevices();
+}
+
+function selectFreeRide(): void {
+  const active = profiles.active();
+  if (!active) {
+    setMode('profiles');
+    return;
+  }
+  const status = view().program?.status;
+  if (
+    status === 'arming' ||
+    status === 'running' ||
+    status === 'auto-paused' ||
+    status === 'manual-paused'
+  ) {
+    setMode('ride');
+    return;
+  }
+  if (view().connection !== 'connected') {
+    openDeviceCheck();
+    return;
+  }
+  programPlayer.done();
+  resetSessionStats();
+  setMode('ride');
+  syncExerciseContext();
+}
+
+els.dashboard.freeRide.addEventListener('click', selectFreeRide);
+els.dashboard.chooseProgram.addEventListener('click', () => setMode('programs'));
+els.dashboard.resumeProgram.addEventListener('click', () => setMode('ride'));
+els.dashboard.weightSave.addEventListener('click', () => {
+  const active = profiles.active();
+  if (!active) return;
+  const weight = Number(els.dashboard.weightInput.value);
+  if (!Number.isFinite(weight) || weight < 30 || weight > 250) {
+    els.dashboard.weightBannerDetail.textContent =
+      'Enter a weight between 30 and 250 kg.';
+    return;
+  }
+  profiles.markWeightUpdated(active.id, weight);
+});
+els.dashboard.weightSnooze.addEventListener('click', () => {
+  const active = profiles.active();
+  if (active) profiles.snoozeWeightReminder(active.id);
+});
+
+els.profiles.grid.addEventListener('click', (event) => {
+  const target =
+    event.target instanceof Element
+      ? event.target.closest<HTMLElement>('[data-action]')
+      : null;
+  if (!target) return;
+  const action = target.dataset.action;
+  const id = target.dataset.profileId;
+  if (action === 'add') openProfileEdit(null);
+  else if (action === 'select' && id) selectProfile(id);
+  else if (action === 'edit' && id) openProfileEdit(id);
+  else if (action === 'delete' && id) {
+    openDeleteProfileConfirm(id, target);
+  }
+});
+els.profiles.emptyAdd.addEventListener('click', () => openProfileEdit(null));
+els.profileEdit.back.addEventListener('click', closeProfileEdit);
+els.profileEdit.cancel.addEventListener('click', closeProfileEdit);
+els.profileEdit.save.addEventListener('click', saveProfile);
+els.profileEdit.deleteProfile.addEventListener('click', () => {
+  if (editingProfileId) {
+    openDeleteProfileConfirm(editingProfileId, els.profileEdit.deleteProfile);
+  }
+});
+els.profileEdit.pairBike.addEventListener('click', () => void pairEditingBike());
+els.profileEdit.pairStrap.addEventListener('click', () => void pairEditingStrap());
+els.profileEdit.forgetBike.addEventListener('click', forgetEditingBike);
+els.profileEdit.forgetStrap.addEventListener('click', forgetEditingStrap);
+for (const input of [
+  els.profileEdit.name,
+  els.profileEdit.dob,
+  els.profileEdit.weight,
+  els.profileEdit.sex,
+  els.profileEdit.maxHrOverride,
+  els.profileEdit.calibrationMode,
+  els.profileEdit.manualWatts,
+  els.profileEdit.vibe,
+]) {
+  input.addEventListener('input', () => updateProfilePreview(els.profileEdit, todayKey()));
+  input.addEventListener('change', () => updateProfilePreview(els.profileEdit, todayKey()));
+}
+
+els.deviceCheck.close.addEventListener('click', closeDeviceCheck);
+els.deviceCheck.changeProfile.addEventListener('click', () => {
+  closeDeviceCheck();
+  setMode('profiles');
+});
+els.deviceCheck.continueButton.addEventListener('click', () => {
+  closeDeviceCheck();
+  setMode('dashboard');
+});
+els.deviceCheck.bikeReconnect.addEventListener('click', () =>
+  void reconnectBikeFromCheck(),
+);
+els.deviceCheck.heartRateReconnect.addEventListener('click', () =>
+  void reconnectStrapFromCheck(),
+);
+els.deviceCheck.pairBike.addEventListener('click', () => {
+  const active = profiles.active();
+  if (!active) return;
+  void connect({ forcePair: true, allowChooser: true, profileId: active.id });
+});
+els.deviceCheck.pairHeartRate.addEventListener('click', () => {
+  const active = profiles.active();
+  if (!active) return;
+  heartRate.disconnect();
+  void connectStrap(true, { allowChooser: true, profileId: active.id });
+});
+els.deviceCheck.noHeartRate.addEventListener('click', toggleHeartRatePreference);
+els.dialogs.profileDeleteCancel.addEventListener('click', () =>
+  closeDeleteProfileConfirm(),
+);
+els.dialogs.profileDeleteAccept.addEventListener('click', confirmDeleteProfile);
 
 els.programs.programGrid.addEventListener('click', (event) => {
   const target =
@@ -875,11 +1699,19 @@ els.dialogs.resetConfirmAccept.addEventListener('click', confirmResetRide);
 els.programs.programFinishDone.addEventListener('click', () => {
   programPlayer.done();
   resetSessionStats();
-  setMode('programs');
+  update({ programFinish: undefined, programScore: undefined });
+  setMode('dashboard');
   els.shell.menuToggle.focus();
 });
+els.ride.rideEnd.addEventListener('click', endFreeRide);
+els.freeRide.done.addEventListener('click', finishFreeRideSummary);
 els.dialogs.stopConfirmCancel.addEventListener('click', () => closeStopConfirm());
-els.dialogs.stopConfirmAccept.addEventListener('click', confirmStopProgram);
+els.dialogs.stopConfirmSave.addEventListener('click', () =>
+  confirmStopProgram(true),
+);
+els.dialogs.stopConfirmAccept.addEventListener('click', () =>
+  confirmStopProgram(false),
+);
 
 els.shell.themeToggle.addEventListener('click', () => {
   theme.toggle();
@@ -897,6 +1729,14 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+if (mockEnabled && profiles.list().length === 0) {
+  profiles.create({
+    name: 'Sim Rider',
+    weightKg: 75,
+    sex: 'unspecified',
+  });
+}
+
 refresh();
 
 if (mockEnabled) void startSimulation();
@@ -906,6 +1746,7 @@ feedRideScene();
 if (view().mode === 'ride') rideScene.start();
 
 window.addEventListener('pagehide', (event) => {
+  exercise.end('pagehide');
   if (!event.persisted) rideScene?.destroy();
 });
 

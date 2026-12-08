@@ -23,6 +23,7 @@ import {
   oneDecimal,
   programResistanceBounds,
 } from './format';
+import { formatMovePoints, todayRingModel } from './dashboard/presenter';
 import type { ViewState } from './types';
 
 
@@ -200,6 +201,7 @@ export function renderRideDashboard(
   els.rideControls.hidden = !showProgramControls && !showReset;
   els.programPause.hidden = !showProgramControls || adjusting;
   els.programStop.hidden = !showProgramControls;
+  els.rideEnd.hidden = !showReset;
   els.rideReset.hidden = !showReset;
   if (showProgramControls) {
     els.programPause.dataset.state = paused ? 'paused' : 'running';
@@ -214,6 +216,16 @@ export function renderRideDashboard(
     : [0, 0];
   const feedbackResistance =
     distanceProgram && resistance !== undefined ? Math.round(resistance) : resistance;
+
+  const todayPoints = state.dashboard?.summary.today.points ?? 0;
+  const moveRing = todayRingModel(todayPoints);
+  els.rideMovePoints.textContent = formatMovePoints(moveRing.points);
+  els.rideMoveFill.style.width = `${moveRing.percent}%`;
+  els.rideMoveSession.textContent =
+    state.move && state.move.points > 0
+      ? `+${formatMovePoints(state.move.points)} this ride`
+      : '';
+  els.rideMove.classList.toggle('goal', moveRing.reached);
 
   const averages = state.averages;
   setValue(els.rideCadenceAvg, integer(averages?.cadence));

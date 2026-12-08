@@ -1,49 +1,16 @@
-import {
-  MAX_AGE,
-  MIN_AGE,
-  maxHeartRate,
-} from '../../../src/domain/metrics/heart-rate';
-import type { ProfileService } from '../../../src/services/profile';
+import { initialsForName } from '../../../src/domain/profile/schema';
 import type { ThemeController } from '../theme/controller';
-import type {
-  AppElements,
-  MetricsElements,
-  ShellElements,
-} from './elements';
+import type { AppElements, ShellElements } from './elements';
 import type { ViewMode, ViewState } from './types';
-
-export function initProfile(
-  els: MetricsElements,
-  profile: ProfileService,
-  onMaxHeartRateChange: (maxHr: number) => void,
-): void {
-  const age = profile.getAge();
-  els.ageInput.value = String(age);
-  els.maxHr.textContent = String(maxHeartRate(age));
-
-  els.ageInput.addEventListener('input', () => {
-    const parsed = Number(els.ageInput.value);
-    if (Number.isFinite(parsed) && parsed >= MIN_AGE && parsed <= MAX_AGE) {
-      const maxHr = maxHeartRate(profile.setAge(parsed));
-      els.maxHr.textContent = String(maxHr);
-      onMaxHeartRateChange(maxHr);
-    }
-  });
-
-  els.ageInput.addEventListener('blur', () => {
-    const normalized = profile.setAge(Number(els.ageInput.value));
-    const maxHr = maxHeartRate(normalized);
-    els.ageInput.value = String(normalized);
-    els.maxHr.textContent = String(maxHr);
-    onMaxHeartRateChange(maxHr);
-  });
-}
 
 export function applyMode(els: AppElements, mode: ViewMode): void {
   const riding = mode === 'ride';
   els.shell.app.dataset.mode = mode;
   els.metrics.metricsView.hidden = mode !== 'metrics';
   els.programs.programsView.hidden = mode !== 'programs';
+  els.dashboard.dashboardView.hidden = mode !== 'dashboard';
+  els.profiles.profilesView.hidden = mode !== 'profiles';
+  els.profileEdit.profileEditView.hidden = mode !== 'profile-edit';
   els.ride.rideHud.hidden = !riding;
   for (const tab of els.shell.viewTabs) {
     if (tab.dataset.view === mode) tab.setAttribute('aria-current', 'page');
@@ -86,6 +53,14 @@ export function renderShell(els: AppElements, state: ViewState): void {
   if (state.battery !== undefined) {
     els.shell.battery.textContent = `Battery ${state.battery}%`;
   }
+
+  const profile = state.activeProfile;
+  els.shell.profileName.textContent = profile?.name ?? 'No profile';
+  els.shell.profileAvatar.textContent = profile
+    ? initialsForName(profile.name)
+    : '—';
+  els.shell.profileButton.dataset.vibe = profile?.vibeTheme ?? 'blue';
+  els.shell.profileButton.disabled = state.connection === 'connecting';
 }
 
 export function setConnectButton(
@@ -124,6 +99,8 @@ export function setStrapButton(
   const connection = strap?.connection ?? 'disconnected';
   const simulated = state.simulated === true;
   const unsupported = state.unsupported === true;
+  const skipped =
+    !simulated && connection === 'disconnected' && strap?.skipped === true;
 
   els.strapButton.disabled =
     unsupported || simulated || connection === 'connecting';
@@ -139,28 +116,32 @@ export function setStrapButton(
     label = 'Connecting strap…';
   } else if (connection === 'connected') {
     label = 'Disconnect strap';
-  } else if (strap?.saved) {
+  } else if (strap?.saved && !skipped) {
     label = 'Reconnect strap';
   }
   els.strapLabel.textContent = label;
 
   const noContact =
     connection === 'connected' && strap?.contact === 'no-contact';
-  const chipState = noContact
-    ? 'warning'
-    : simulated
-      ? 'simulated'
-      : connection;
+  const chipState = skipped
+    ? 'skipped'
+    : noContact
+      ? 'warning'
+      : simulated
+        ? 'simulated'
+        : connection;
   els.strapChip.dataset.state = chipState;
-  els.strapText.textContent = simulated
-    ? noContact
-      ? 'Strap no contact'
-      : 'Strap simulated'
-    : connection === 'connected'
-      ? 'Strap on'
-      : connection === 'connecting'
-        ? 'Strap…'
-        : 'Strap off';
+  els.strapText.textContent = skipped
+    ? 'No HR monitor'
+    : simulated
+      ? noContact
+        ? 'Strap no contact'
+        : 'Strap simulated'
+      : connection === 'connected'
+        ? 'Strap on'
+        : connection === 'connecting'
+          ? 'Strap…'
+          : 'Strap off';
 
   els.strapBattery.hidden = strap?.battery === undefined;
   if (strap?.battery !== undefined) {
@@ -170,6 +151,8 @@ export function setStrapButton(
   let note = '';
   if (strap?.error) {
     note = '';
+  } else if (skipped) {
+    note = 'Riding without HR monitor. Tap Connect strap to use it.';
   } else if (noContact && simulated) {
     note = 'Simulated strap: no contact — enable it in the Sim panel.';
   } else if (simulated) {

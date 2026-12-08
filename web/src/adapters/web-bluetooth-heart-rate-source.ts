@@ -15,6 +15,7 @@ import {
   findSavedDevice,
   gattUuid,
   listen,
+  SavedDeviceUnavailableError,
   type Cleanup,
 } from './web-bluetooth-utils';
 
@@ -36,6 +37,7 @@ export class WebBluetoothHeartRateSource implements HeartRateSource {
   constructor(
     private readonly savedDeviceId?: string,
     private readonly forcePair = false,
+    private readonly allowChooser = true,
   ) {}
 
   subscribe(listener: (event: HeartRateEvent) => void): () => void {
@@ -55,6 +57,11 @@ export class WebBluetoothHeartRateSource implements HeartRateSource {
       !this.forcePair && this.savedDeviceId
         ? await findSavedDevice(this.savedDeviceId)
         : undefined;
+    if (!savedDevice && !this.allowChooser) {
+      throw new SavedDeviceUnavailableError(
+        'Saved HR strap is not available yet. Tap Reconnect to choose it.',
+      );
+    }
     const device =
       savedDevice ??
       (await navigator.bluetooth.requestDevice({

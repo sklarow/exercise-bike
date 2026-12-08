@@ -82,6 +82,10 @@
   background: var(--warning);
 }
 
+.chip[data-state='skipped'] .chip-dot {
+  background: var(--ink-muted);
+}
+
 .header-actions {
   display: flex;
   align-items: center;

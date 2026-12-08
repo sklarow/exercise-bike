@@ -21,6 +21,14 @@ test('averages metrics by time between samples', () => {
   close(value.speedKmh, 50 / 3);
 });
 
+test('averages power alongside the other metrics', () => {
+  const averages = new SessionAverages();
+  averages.sample({ power: 100 }, 0);
+  averages.sample({ power: 200 }, 1000);
+  averages.sample({ power: 300 }, 3000);
+  close(averages.value().power, 800 / 3);
+});
+
 test('heart-rate time only counts when a reading exists', () => {
   const averages = new SessionAverages();
   averages.sample({ heartRate: 100 }, 0);

@@ -7,6 +7,7 @@ const elementsTs = readFileSync('web/src/ui/elements.ts', 'utf8');
 const templateFiles = [
   'web/src/ui/templates/shell.html',
   'web/src/ui/templates/views.html',
+  'web/src/ui/templates/flow.html',
   'web/src/ui/templates/overlays.html',
   'web/src/ui/templates/simulation.html',
 ];

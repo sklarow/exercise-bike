@@ -1,0 +1,273 @@
+    <section class="dashboard-view" id="dashboard-view" hidden>
+      <header class="dashboard-header">
+        <div class="dashboard-identity">
+          <span class="profile-avatar" id="dashboard-avatar">—</span>
+          <div>
+            <h2 class="dashboard-greeting" id="dashboard-greeting">Dashboard</h2>
+            <p class="dashboard-subtitle">Here's your movement today.</p>
+          </div>
+        </div>
+        <div class="dashboard-header-actions">
+          <button class="device-chip" id="dashboard-bike-chip" type="button" data-state="disconnected">
+            <span class="device-dot" aria-hidden="true"></span>
+            <span id="dashboard-bike-text">No bike</span>
+          </button>
+          <button class="device-chip" id="dashboard-hr-chip" type="button" data-state="skipped">
+            <span class="device-dot" aria-hidden="true"></span>
+            <span id="dashboard-hr-text">No HR monitor</span>
+          </button>
+          <button class="dashboard-button" id="dashboard-edit-profile" type="button">Edit profile</button>
+          <button class="dashboard-button" id="dashboard-switch-profile" type="button">Switch</button>
+        </div>
+      </header>
+
+      <p class="dashboard-saved" id="dashboard-saved" role="status" hidden></p>
+
+      <section class="weight-banner" id="weight-banner" hidden>
+        <div class="weight-banner-copy">
+          <p class="weight-banner-title">Weight check-in due</p>
+          <p class="weight-banner-detail" id="weight-banner-detail"></p>
+        </div>
+        <div class="weight-banner-actions">
+          <label class="weight-input">
+            <span class="sr-only">Weight in kg</span>
+            <input id="weight-input" type="number" min="30" max="250" step="0.1" inputmode="decimal" />
+            <span>kg</span>
+          </label>
+          <button class="dashboard-button primary" id="weight-save" type="button">Save</button>
+          <button class="dashboard-button" id="weight-snooze" type="button">Snooze 3 days</button>
+        </div>
+      </section>
+
+      <section class="dashboard-main">
+        <article class="card dashboard-today" aria-labelledby="dashboard-today-label">
+          <p class="dashboard-label" id="dashboard-today-label">Today</p>
+          <div class="dashboard-ring-wrap">
+            <svg
+              class="dashboard-ring"
+              viewBox="0 0 120 120"
+              id="dashboard-ring"
+              role="progressbar"
+              aria-label="Today's Move Points"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <circle class="dashboard-ring-track" cx="60" cy="60" r="54" pathLength="100" />
+              <circle
+                class="dashboard-ring-value"
+                id="dashboard-ring-value"
+                cx="60"
+                cy="60"
+                r="54"
+                pathLength="100"
+                stroke-dasharray="100"
+                stroke-dashoffset="100"
+              />
+            </svg>
+            <div class="dashboard-ring-center">
+              <span class="dashboard-ring-points" id="dashboard-ring-points">0</span>
+              <span class="dashboard-ring-goal" id="dashboard-ring-goal">of 100</span>
+            </div>
+            <span class="dashboard-overflow" id="dashboard-overflow" hidden></span>
+          </div>
+          <p class="dashboard-ring-note" id="dashboard-ring-note">0 to goal</p>
+          <div class="dashboard-today-stats">
+            <span id="dashboard-today-active">0s active</span>
+            <span id="dashboard-today-workouts">0 workouts</span>
+          </div>
+        </article>
+
+        <article class="card dashboard-chart" aria-labelledby="dashboard-chart-label">
+          <div class="dashboard-chart-head">
+            <div>
+              <p class="dashboard-label" id="dashboard-chart-label">30-day Move Points</p>
+              <p class="dashboard-chart-total"><span id="dashboard-chart-total">0</span><span class="unit">pts</span></p>
+            </div>
+            <p class="dashboard-chart-detail" id="dashboard-chart-detail">No activity yet.</p>
+          </div>
+          <div class="dashboard-chart-plot" id="dashboard-chart" role="group" aria-label="Move Points over the last 30 days">
+            <div class="dashboard-goal-line" id="dashboard-goal-line" aria-hidden="true"><span id="dashboard-goal-label">100 goal</span></div>
+          </div>
+          <div class="dashboard-chart-axis">
+            <span id="dashboard-chart-start"></span>
+            <span id="dashboard-chart-mid"></span>
+            <span id="dashboard-chart-end">Today</span>
+          </div>
+        </article>
+      </section>
+
+      <section class="dashboard-lower">
+        <article class="card dashboard-quick" aria-labelledby="dashboard-quick-label">
+          <p class="dashboard-label" id="dashboard-quick-label">Quick launch</p>
+          <button class="dashboard-button primary dashboard-quick-free" id="dashboard-free-ride" type="button">Free Ride</button>
+          <button class="dashboard-button dashboard-quick-program" id="dashboard-choose-program" type="button">Choose a Program</button>
+          <button class="dashboard-button dashboard-quick-free" id="dashboard-resume-program" type="button" hidden>Resume program</button>
+        </article>
+        <article class="card dashboard-kpis" aria-label="Move Points summary">
+          <div class="dashboard-kpi">
+            <span class="dashboard-kpi-label">Streak</span>
+            <b id="dashboard-kpi-streak">0 days</b>
+          </div>
+          <div class="dashboard-kpi">
+            <span class="dashboard-kpi-label">30-day</span>
+            <b id="dashboard-kpi-points">0 pts</b>
+          </div>
+          <div class="dashboard-kpi">
+            <span class="dashboard-kpi-label">Active</span>
+            <b id="dashboard-kpi-active">0m</b>
+          </div>
+          <div class="dashboard-kpi">
+            <span class="dashboard-kpi-label">Rides</span>
+            <b id="dashboard-kpi-rides">0</b>
+          </div>
+        </article>
+      </section>
+
+      <section class="dashboard-recent">
+        <div class="dashboard-recent-head">
+          <h3>Recent workouts</h3>
+          <button class="dashboard-link" id="dashboard-history" type="button">View all</button>
+        </div>
+        <div class="dashboard-recent-list" id="dashboard-recent-list"></div>
+      </section>
+    </section>
+
+    <section class="profiles-view" id="profiles-view" hidden>
+      <header class="profiles-head">
+        <h2 class="profiles-title">Who's riding?</h2>
+        <p class="profiles-sub">Choose a profile to see your Move Points and start a ride.</p>
+      </header>
+      <div class="profiles-grid" id="profiles-grid"></div>
+      <div class="profiles-empty" id="profiles-empty" hidden>
+        <p>No profiles yet.</p>
+        <button class="dashboard-button primary" id="profiles-empty-add" type="button">Create your first profile</button>
+      </div>
+      <p class="profiles-hint" id="profiles-hint">Tap a profile to continue.</p>
+    </section>
+
+    <section class="profile-edit-view" id="profile-edit-view" hidden>
+      <header class="profile-edit-head">
+        <button class="profile-edit-back" id="profile-edit-back" type="button" aria-label="Back">←</button>
+        <div class="profile-edit-head-copy">
+          <h2 class="profile-edit-title" id="profile-edit-title">Edit profile</h2>
+          <p class="profile-edit-subtitle" id="profile-edit-subtitle">Biometrics, calibration, and devices.</p>
+        </div>
+        <div class="profile-edit-actions">
+          <button class="dashboard-button" id="profile-edit-cancel" type="button">Cancel</button>
+          <button class="dashboard-button primary" id="profile-edit-save" type="button">Save</button>
+        </div>
+      </header>
+
+      <div class="profile-edit-grid">
+        <article class="card profile-identity-card">
+          <div class="profile-avatar profile-avatar-large" id="profile-edit-avatar">—</div>
+          <label class="field">
+            <span>Name</span>
+            <input id="profile-edit-name" maxlength="40" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Vibe theme</span>
+            <select id="profile-edit-vibe">
+              <option value="blue">Blue</option>
+              <option value="green">Green</option>
+              <option value="violet">Violet</option>
+              <option value="amber">Amber</option>
+            </select>
+          </label>
+          <p class="form-note" id="profile-edit-member"></p>
+        </article>
+
+        <article class="card profile-bio-card">
+          <h3>Biometrics</h3>
+          <div class="form-grid">
+            <label class="field">
+              <span>Date of birth</span>
+              <input id="profile-edit-dob" type="date" />
+            </label>
+            <label class="field">
+              <span>Sex</span>
+              <select id="profile-edit-sex">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+                <option value="unspecified">Unspecified</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Weight (kg)</span>
+              <input id="profile-edit-weight" type="number" min="30" max="250" step="0.1" inputmode="decimal" />
+            </label>
+            <label class="field">
+              <span>Height (cm)</span>
+              <input id="profile-edit-height" type="number" min="100" max="250" step="1" inputmode="numeric" />
+            </label>
+            <label class="field">
+              <span>Resting HR (bpm)</span>
+              <input id="profile-edit-resting" type="number" min="40" max="120" step="1" inputmode="numeric" />
+            </label>
+            <label class="field">
+              <span>Max HR override</span>
+              <input id="profile-edit-maxhr" type="number" min="100" max="230" step="1" inputmode="numeric" placeholder="Auto" />
+            </label>
+          </div>
+          <p class="form-note" id="profile-edit-age-note"></p>
+          <p class="form-note" id="profile-edit-weight-note"></p>
+        </article>
+
+        <article class="card profile-calibration-card">
+          <h3>Calibration</h3>
+          <p class="profile-calibration-value" id="profile-edit-watts">—</p>
+          <p class="form-note" id="profile-edit-baseline"></p>
+          <label class="field">
+            <span>Mode</span>
+            <select id="profile-edit-calibration">
+              <option value="auto">Auto</option>
+              <option value="manual">Manual</option>
+            </select>
+          </label>
+          <label class="field" id="profile-edit-manual-wrap">
+            <span>Manual watts</span>
+            <input id="profile-edit-manual-watts" type="number" min="50" max="250" step="1" inputmode="numeric" />
+          </label>
+          <p class="form-note">Auto calibration nudges toward your ride median after 10+ minute rides.</p>
+        </article>
+
+        <article class="card profile-devices-card">
+          <h3>Paired devices</h3>
+          <div class="profile-device-row">
+            <div>
+              <span class="dashboard-kpi-label">Bike</span>
+              <b id="profile-edit-bike">Not paired</b>
+            </div>
+            <div class="profile-device-actions">
+              <button class="dashboard-link" id="profile-edit-pair-bike" type="button">Pair</button>
+              <button class="dashboard-link" id="profile-edit-forget-bike" type="button">Forget</button>
+            </div>
+          </div>
+          <div class="profile-device-row">
+            <div>
+              <span class="dashboard-kpi-label">HR strap</span>
+              <b id="profile-edit-strap">Not paired</b>
+            </div>
+            <div class="profile-device-actions">
+              <button class="dashboard-link" id="profile-edit-pair-strap" type="button">Pair</button>
+              <button class="dashboard-link" id="profile-edit-forget-strap" type="button">Forget</button>
+            </div>
+          </div>
+          <label class="field">
+            <span>HR preference</span>
+            <select id="profile-edit-hr-pref">
+              <option value="ask">Ask each ride</option>
+              <option value="strap">Use strap</option>
+              <option value="skip">No HR monitor</option>
+            </select>
+          </label>
+        </article>
+      </div>
+
+      <div class="profile-edit-footer">
+        <button class="dashboard-button danger" id="profile-edit-delete" type="button">Delete profile</button>
+        <p class="form-error" id="profile-edit-errors" role="alert" hidden></p>
+      </div>
+    </section>

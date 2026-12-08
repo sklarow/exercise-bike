@@ -13,6 +13,7 @@ export interface SessionAverageSample {
   heartRate?: number;
   speedKmh?: number;
   energyKcal?: number;
+  power?: number;
 }
 
 import { TELEMETRY_CONFIG } from '../../config/telemetry.config';
@@ -23,6 +24,7 @@ export interface SessionAverageValues {
   heartRate?: number;
   speedKmh?: number;
   kcalPerHour?: number;
+  power?: number;
 }
 
 const MAX_SAMPLE_GAP_MS = TELEMETRY_CONFIG.sessionAverageMaxGapMs;
@@ -56,6 +58,7 @@ export class SessionAverages {
   private readonly resistance = new TimeWeightedMean();
   private readonly heartRate = new TimeWeightedMean();
   private readonly speed = new TimeWeightedMean();
+  private readonly power = new TimeWeightedMean();
   private lastAt?: number;
   private previousEnergy?: number;
   private energyKcal = 0;
@@ -83,6 +86,7 @@ export class SessionAverages {
     this.resistance.add(sample.resistance, dtMs);
     this.heartRate.add(sample.heartRate, dtMs);
     this.speed.add(sample.speedKmh, dtMs);
+    this.power.add(sample.power, dtMs);
 
     if (
       energy !== undefined &&
@@ -101,6 +105,7 @@ export class SessionAverages {
       resistance: this.resistance.value(),
       heartRate: this.heartRate.value(),
       speedKmh: this.speed.value(),
+      power: this.power.value(),
       kcalPerHour:
         this.energyTimeMs > 0
           ? this.energyKcal /
@@ -114,6 +119,7 @@ export class SessionAverages {
     this.resistance.reset();
     this.heartRate.reset();
     this.speed.reset();
+    this.power.reset();
     this.lastAt = undefined;
     this.previousEnergy = undefined;
     this.energyKcal = 0;
