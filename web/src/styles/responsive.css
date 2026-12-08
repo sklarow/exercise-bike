@@ -2,6 +2,25 @@
    900 / 620 / 820 / 560 / 720 px. Keep breakpoint values only in this file. */
 
 @media (max-width: 900px) {
+  .dashboard-main,
+  .dashboard-lower {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-chart-detail {
+    max-width: 100%;
+    text-align: left;
+  }
+
+  .profile-edit-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'identity'
+      'bio'
+      'calibration'
+      'devices';
+  }
+
   .ride-primary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-12) var(--space-24);
@@ -23,6 +42,48 @@
 
 
 @media (max-width: 620px) {
+  .dashboard-header-actions {
+    justify-content: flex-start;
+  }
+
+  .dashboard-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-recent-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .dashboard-recent-meta {
+    display: none;
+  }
+
+  .weight-banner {
+    align-items: flex-start;
+  }
+
+  .profile-edit-head {
+    flex-wrap: wrap;
+  }
+
+  .profile-edit-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ride-move {
+    gap: var(--space-6);
+    padding: var(--space-5) var(--space-10);
+  }
+
+  .ride-move-session {
+    display: none;
+  }
+
   .ride-phase-top {
     top: calc(var(--layout-safe-top) + var(--layout-header-offset));
   }

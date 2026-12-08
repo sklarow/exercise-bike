@@ -15,6 +15,8 @@ export function renderMetrics(
   state: ViewState,
 ): void {
   const bike = state.bike;
+  els.profileName.textContent = state.activeProfile?.name ?? 'No profile selected';
+  els.maxHr.textContent = String(state.maxHeartRate);
   setValue(els.power, integer(bike?.instantaneousPower));
   setValue(els.cadence, integer(bike?.instantaneousCadence));
   setValue(els.speed, oneDecimal(bike?.instantaneousSpeed));

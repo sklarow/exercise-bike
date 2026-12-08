@@ -271,6 +271,8 @@ test('the app stylesheet is a layered import manifest', () => {
     'views/ride.css',
     'dev/simulation.css',
     'views/programs.css',
+    'views/dashboard.css',
+    'views/profiles.css',
     'components/program-modal.css',
     'components/finish.css',
     'components/confirm.css',

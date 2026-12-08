@@ -15,6 +15,8 @@ export interface TelemetrySourceChoice {
 export interface TelemetrySourceOptions {
   mock: boolean;
   savedDeviceId?: string;
+  forcePair?: boolean;
+  allowChooser?: boolean;
   clock: Clock;
 }
 
@@ -26,7 +28,11 @@ export function createTelemetrySource(
     return { source, simulation: source };
   }
   return {
-    source: new WebBluetoothTelemetrySource(options.savedDeviceId),
+    source: new WebBluetoothTelemetrySource(
+      options.savedDeviceId,
+      options.forcePair === true,
+      options.allowChooser !== false,
+    ),
   };
 }
 
@@ -35,6 +41,7 @@ export interface HeartRateSourceOptions {
   simulation?: SimulationControls;
   savedDeviceId?: string;
   forcePair?: boolean;
+  allowChooser?: boolean;
   clock: Clock;
 }
 
@@ -49,6 +56,7 @@ export function createHeartRateSource(
   }
   return new WebBluetoothHeartRateSource(
     options.savedDeviceId,
-    options.forcePair,
+    options.forcePair === true,
+    options.allowChooser !== false,
   );
 }

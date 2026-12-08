@@ -2,7 +2,6 @@ import { HEART_RATE_CONFIG } from '../../../src/config/heart-rate.config';
 import {
   heartRateZone,
   heartRateZoneRange,
-  maxHeartRate,
 } from '../../../src/domain/metrics/heart-rate';
 import type {
   SimulationControls,
@@ -46,7 +45,7 @@ export class SimulationPanel {
 
   constructor(
     private readonly controls: SimulationControls,
-    private readonly getAge: () => number,
+    private readonly getMaxHeartRate: () => number,
   ) {
     this.unsubscribe = controls.subscribeControls((inputs) => {
       this.render(inputs);
@@ -120,7 +119,7 @@ export class SimulationPanel {
   }
 
   private renderZone(inputs: SimulationInputs): void {
-    const maxHr = maxHeartRate(this.getAge());
+    const maxHr = this.getMaxHeartRate();
     if (!inputs.heartRateConnected && !inputs.strapConnected) {
       this.zoneDot.style.background = zoneColor(0);
       this.zoneLabel.textContent = 'No heart rate · rainbow follows cadence';

@@ -42,6 +42,7 @@ html {
   --font-size-17: 17px;
   --font-size-18: 18px;
   --font-size-20: 20px;
+  --font-size-22: 22px;
   --font-size-24: 24px;
   --font-size-26: 26px;
   --font-size-28: 28px;
@@ -251,12 +252,31 @@ html {
   --ride-avg-min-height: 16px;
   --ride-avg-secondary-min-height: 14px;
   --ride-note-min-height: 24px;
+  --ride-toast-offset: 260px;
   --view-toggle-min-width: 76px;
   --connect-min-width: 124px;
   --age-input-width: 76px;
   --score-ring-width: 9;
   --sim-close-size: 32px;
   --sim-check-size: 20px;
+
+  /* Flow views: dashboard, profiles, devices */
+  --profile-avatar-size: 44px;
+  --profile-avatar-large-size: 72px;
+  --profile-tile-min: 220px;
+  --profile-tile-radius: var(--radius-24);
+  --profile-edit-card-min: 300px;
+  --dashboard-ring-size: clamp(160px, 17vw, 196px);
+  --dashboard-ring-stroke: 10px;
+  --dashboard-chart-height: 132px;
+  --dashboard-bar-min-height: 2px;
+  --dashboard-bar-radius: 4px;
+  --device-sheet-width: 560px;
+  --free-ride-points-size: clamp(56px, 9vw, 88px);
+  --vibe-blue: #2a78d6;
+  --vibe-green: #0ca30c;
+  --vibe-violet: #7c3aed;
+  --vibe-amber: #b45309;
 
   /* Immersive ride surface */
   --ride-on-surface: #e6e0e9;

@@ -319,6 +319,11 @@ body.riding .placeholder {
   color: var(--ride-accent);
 }
 
+.ride-control-end {
+  background: var(--ride-green-container);
+  color: var(--ride-green);
+}
+
 @keyframes pause-blink {
   0%,
   100% {
@@ -345,6 +350,64 @@ body.riding .placeholder {
   align-items: center;
   min-width: 0;
   text-align: center;
+}
+
+.ride-move {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  width: 100%;
+  max-width: var(--layout-ride-metrics-width);
+  margin: 0 auto var(--space-8);
+  padding: var(--space-6) var(--space-14);
+  border-radius: var(--radius-pill);
+  background: var(--ride-soft-surface);
+  color: var(--ride-on-surface);
+  font-size: var(--font-size-12);
+}
+
+.ride-move-label {
+  color: var(--ride-accent);
+  font-size: var(--font-size-10);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-caps);
+}
+
+.ride-move-value {
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.ride-move-goal {
+  color: var(--ride-on-variant);
+  font-weight: var(--font-weight-medium);
+}
+
+.ride-move-meter {
+  flex: 1;
+  height: var(--progress-height);
+  border-radius: var(--radius-pill);
+  background: var(--ride-control-surface);
+  overflow: hidden;
+}
+
+.ride-move-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--ride-accent);
+  transition: width var(--duration-meter) var(--ease-linear);
+}
+
+.ride-move-session {
+  margin-left: auto;
+  color: var(--ride-text-secondary);
+  font-size: var(--font-size-11);
+}
+
+.ride-move.goal .ride-move-label {
+  color: var(--ride-green);
 }
 
 .ride-metric-label {
@@ -543,3 +606,27 @@ body.riding .placeholder {
   gap: 0;
 }
 
+
+.ride-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(
+    max(var(--space-18), env(safe-area-inset-bottom)) + var(--ride-toast-offset)
+  );
+  z-index: var(--z-controls);
+  max-width: min(90vw, 520px);
+  margin: 0;
+  padding: var(--space-10) var(--space-18);
+  transform: translateX(-50%);
+  border: var(--border-width) solid var(--ride-violet-border);
+  border-radius: var(--radius-pill);
+  background: var(--ride-panel);
+  color: var(--ride-text);
+  font-size: var(--font-size-14);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-compact);
+  text-align: center;
+  text-wrap: balance;
+  box-shadow: var(--shadow-overlay);
+  pointer-events: none;
+}

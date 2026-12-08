@@ -28,6 +28,9 @@ export interface ShellElements {
   installHelp: HTMLElement;
   installHelpClose: HTMLButtonElement;
   openInChrome: HTMLAnchorElement;
+  profileButton: HTMLButtonElement;
+  profileAvatar: HTMLElement;
+  profileName: HTMLElement;
   viewTabs: HTMLButtonElement[];
   themeToggle: HTMLButtonElement;
   hint: HTMLElement;
@@ -36,7 +39,8 @@ export interface ShellElements {
 
 export interface MetricsElements {
   metricsView: HTMLElement;
-  ageInput: HTMLInputElement;
+  profileName: HTMLElement;
+  editProfile: HTMLButtonElement;
   maxHr: HTMLElement;
   power: HTMLElement;
   cadence: HTMLElement;
@@ -72,6 +76,7 @@ export interface RideElements {
   ridePhaseCountdown: HTMLElement;
   ridePhaseTip: HTMLElement;
   ridePhaseNote: HTMLElement;
+  rideToast: HTMLElement;
   rideControls: HTMLElement;
   rideCadenceTile: HTMLElement;
   rideCadenceValue: HTMLElement;
@@ -90,8 +95,13 @@ export interface RideElements {
   rideTimeUnit: HTMLElement;
   rideRaceTime: HTMLElement;
   rideRaceTimeValue: HTMLElement;
+  rideMove: HTMLElement;
+  rideMovePoints: HTMLElement;
+  rideMoveFill: HTMLElement;
+  rideMoveSession: HTMLElement;
   programPause: HTMLButtonElement;
   programStop: HTMLButtonElement;
+  rideEnd: HTMLButtonElement;
   rideReset: HTMLButtonElement;
 }
 
@@ -145,13 +155,140 @@ export interface ProgramElements {
   finishTimeValue: HTMLElement;
 }
 
+export interface DashboardElements {
+  dashboardView: HTMLElement;
+  avatar: HTMLElement;
+  greeting: HTMLElement;
+  bikeChip: HTMLElement;
+  bikeText: HTMLElement;
+  hrChip: HTMLElement;
+  hrText: HTMLElement;
+  editProfile: HTMLButtonElement;
+  switchProfile: HTMLButtonElement;
+  savedMessage: HTMLElement;
+  weightBanner: HTMLElement;
+  weightBannerDetail: HTMLElement;
+  weightInput: HTMLInputElement;
+  weightSave: HTMLButtonElement;
+  weightSnooze: HTMLButtonElement;
+  ring: SVGSVGElement;
+  ringValue: SVGCircleElement;
+  ringPoints: HTMLElement;
+  ringGoal: HTMLElement;
+  ringNote: HTMLElement;
+  overflow: HTMLElement;
+  todayActive: HTMLElement;
+  todayWorkouts: HTMLElement;
+  chart: HTMLElement;
+  chartGoalLine: HTMLElement;
+  chartGoalLabel: HTMLElement;
+  chartTotal: HTMLElement;
+  chartDetail: HTMLElement;
+  chartStart: HTMLElement;
+  chartMid: HTMLElement;
+  chartEnd: HTMLElement;
+  kpiStreak: HTMLElement;
+  kpiPoints: HTMLElement;
+  kpiActive: HTMLElement;
+  kpiRides: HTMLElement;
+  freeRide: HTMLButtonElement;
+  chooseProgram: HTMLButtonElement;
+  resumeProgram: HTMLButtonElement;
+  recentList: HTMLElement;
+  historyButton: HTMLButtonElement;
+}
+
+export interface ProfileElements {
+  profilesView: HTMLElement;
+  grid: HTMLElement;
+  empty: HTMLElement;
+  emptyAdd: HTMLButtonElement;
+  hint: HTMLElement;
+}
+
+export interface ProfileEditElements {
+  profileEditView: HTMLElement;
+  back: HTMLButtonElement;
+  title: HTMLElement;
+  subtitle: HTMLElement;
+  cancel: HTMLButtonElement;
+  save: HTMLButtonElement;
+  avatar: HTMLElement;
+  name: HTMLInputElement;
+  vibe: HTMLSelectElement;
+  member: HTMLElement;
+  dob: HTMLInputElement;
+  sex: HTMLSelectElement;
+  weight: HTMLInputElement;
+  height: HTMLInputElement;
+  resting: HTMLInputElement;
+  maxHrOverride: HTMLInputElement;
+  ageNote: HTMLElement;
+  weightNote: HTMLElement;
+  watts: HTMLElement;
+  baseline: HTMLElement;
+  calibrationMode: HTMLSelectElement;
+  manualWrap: HTMLElement;
+  manualWatts: HTMLInputElement;
+  bike: HTMLElement;
+  strap: HTMLElement;
+  pairBike: HTMLButtonElement;
+  forgetBike: HTMLButtonElement;
+  pairStrap: HTMLButtonElement;
+  forgetStrap: HTMLButtonElement;
+  heartRatePreference: HTMLSelectElement;
+  deleteProfile: HTMLButtonElement;
+  errors: HTMLElement;
+}
+
+export interface DeviceCheckElements {
+  deviceCheck: HTMLElement;
+  sheet: HTMLElement;
+  avatar: HTMLElement;
+  title: HTMLElement;
+  subtitle: HTMLElement;
+  close: HTMLButtonElement;
+  status: HTMLElement;
+  bikeName: HTMLElement;
+  bikeState: HTMLElement;
+  bikeReconnect: HTMLButtonElement;
+  heartRateName: HTMLElement;
+  heartRateState: HTMLElement;
+  heartRateReconnect: HTMLButtonElement;
+  pairBike: HTMLButtonElement;
+  pairHeartRate: HTMLButtonElement;
+  continueButton: HTMLButtonElement;
+  noHeartRate: HTMLButtonElement;
+  changeProfile: HTMLButtonElement;
+}
+
+export interface FreeRideElements {
+  overlay: HTMLElement;
+  sheet: HTMLElement;
+  title: HTMLElement;
+  saved: HTMLElement;
+  points: HTMLElement;
+  duration: HTMLElement;
+  distance: HTMLElement;
+  power: HTMLElement;
+  heartRate: HTMLElement;
+  done: HTMLButtonElement;
+}
+
 export interface DialogElements {
   stopConfirm: HTMLElement;
+  stopConfirmBody: HTMLElement;
   stopConfirmCancel: HTMLButtonElement;
+  stopConfirmSave: HTMLButtonElement;
   stopConfirmAccept: HTMLButtonElement;
   resetConfirm: HTMLElement;
   resetConfirmCancel: HTMLButtonElement;
   resetConfirmAccept: HTMLButtonElement;
+  profileDeleteConfirm: HTMLElement;
+  profileDeleteDialog: HTMLElement;
+  profileDeleteBody: HTMLElement;
+  profileDeleteCancel: HTMLButtonElement;
+  profileDeleteAccept: HTMLButtonElement;
 }
 
 export interface AppElements {
@@ -159,6 +296,11 @@ export interface AppElements {
   metrics: MetricsElements;
   ride: RideElements;
   programs: ProgramElements;
+  dashboard: DashboardElements;
+  profiles: ProfileElements;
+  profileEdit: ProfileEditElements;
+  deviceCheck: DeviceCheckElements;
+  freeRide: FreeRideElements;
   dialogs: DialogElements;
 }
 
@@ -200,6 +342,9 @@ export function getElements(): AppElements {
       installHelp: byId('install-help'),
       installHelpClose: byId<HTMLButtonElement>('install-help-close'),
       openInChrome: byId<HTMLAnchorElement>('open-in-chrome'),
+      profileButton: byId<HTMLButtonElement>('menu-profile'),
+      profileAvatar: byId('menu-profile-avatar'),
+      profileName: byId('menu-profile-name'),
       viewTabs: Array.from(document.querySelectorAll<HTMLButtonElement>('.app-menu-view')),
       themeToggle: byId<HTMLButtonElement>('theme-toggle'),
       hint: byId('hint'),
@@ -207,7 +352,8 @@ export function getElements(): AppElements {
     },
     metrics: {
       metricsView: byId('metrics-view'),
-      ageInput: byId<HTMLInputElement>('age-input'),
+      profileName: byId('metrics-profile-name'),
+      editProfile: byId<HTMLButtonElement>('metrics-edit-profile'),
       maxHr: byId('max-hr'),
       power: byId('power-value'),
       cadence: byId('cadence-value'),
@@ -242,6 +388,7 @@ export function getElements(): AppElements {
       ridePhaseCountdown: byId('ride-phase-countdown'),
       ridePhaseTip: byId('ride-phase-tip'),
       ridePhaseNote: byId('ride-phase-note'),
+      rideToast: byId('ride-toast'),
       rideControls: byId('ride-controls'),
       rideCadenceTile: byId('ride-cadence-tile'),
       rideCadenceValue: byId('ride-cadence-value'),
@@ -260,8 +407,13 @@ export function getElements(): AppElements {
       rideTimeUnit: byId('ride-time-unit'),
       rideRaceTime: byId('ride-race-time'),
       rideRaceTimeValue: byId('ride-race-time-value'),
+      rideMove: byId('ride-move'),
+      rideMovePoints: byId('ride-move-points'),
+      rideMoveFill: byId('ride-move-fill'),
+      rideMoveSession: byId('ride-move-session'),
       programPause: byId<HTMLButtonElement>('program-pause'),
       programStop: byId<HTMLButtonElement>('program-stop'),
+      rideEnd: byId<HTMLButtonElement>('ride-end'),
       rideReset: byId<HTMLButtonElement>('ride-reset'),
     },
     programs: {
@@ -313,13 +465,135 @@ export function getElements(): AppElements {
       finishTime: byId('finish-time'),
       finishTimeValue: byId('finish-time-value'),
     },
+    dashboard: {
+      dashboardView: byId('dashboard-view'),
+      avatar: byId('dashboard-avatar'),
+      greeting: byId('dashboard-greeting'),
+      bikeChip: byId('dashboard-bike-chip'),
+      bikeText: byId('dashboard-bike-text'),
+      hrChip: byId('dashboard-hr-chip'),
+      hrText: byId('dashboard-hr-text'),
+      editProfile: byId<HTMLButtonElement>('dashboard-edit-profile'),
+      switchProfile: byId<HTMLButtonElement>('dashboard-switch-profile'),
+      savedMessage: byId('dashboard-saved'),
+      weightBanner: byId('weight-banner'),
+      weightBannerDetail: byId('weight-banner-detail'),
+      weightInput: byId<HTMLInputElement>('weight-input'),
+      weightSave: byId<HTMLButtonElement>('weight-save'),
+      weightSnooze: byId<HTMLButtonElement>('weight-snooze'),
+      ring: byId<SVGSVGElement>('dashboard-ring'),
+      ringValue: byId<SVGCircleElement>('dashboard-ring-value'),
+      ringPoints: byId('dashboard-ring-points'),
+      ringGoal: byId('dashboard-ring-goal'),
+      ringNote: byId('dashboard-ring-note'),
+      overflow: byId('dashboard-overflow'),
+      todayActive: byId('dashboard-today-active'),
+      todayWorkouts: byId('dashboard-today-workouts'),
+      chart: byId('dashboard-chart'),
+      chartGoalLine: byId('dashboard-goal-line'),
+      chartGoalLabel: byId('dashboard-goal-label'),
+      chartTotal: byId('dashboard-chart-total'),
+      chartDetail: byId('dashboard-chart-detail'),
+      chartStart: byId('dashboard-chart-start'),
+      chartMid: byId('dashboard-chart-mid'),
+      chartEnd: byId('dashboard-chart-end'),
+      kpiStreak: byId('dashboard-kpi-streak'),
+      kpiPoints: byId('dashboard-kpi-points'),
+      kpiActive: byId('dashboard-kpi-active'),
+      kpiRides: byId('dashboard-kpi-rides'),
+      freeRide: byId<HTMLButtonElement>('dashboard-free-ride'),
+      chooseProgram: byId<HTMLButtonElement>('dashboard-choose-program'),
+      resumeProgram: byId<HTMLButtonElement>('dashboard-resume-program'),
+      recentList: byId('dashboard-recent-list'),
+      historyButton: byId<HTMLButtonElement>('dashboard-history'),
+    },
+    profiles: {
+      profilesView: byId('profiles-view'),
+      grid: byId('profiles-grid'),
+      empty: byId('profiles-empty'),
+      emptyAdd: byId<HTMLButtonElement>('profiles-empty-add'),
+      hint: byId('profiles-hint'),
+    },
+    profileEdit: {
+      profileEditView: byId('profile-edit-view'),
+      back: byId<HTMLButtonElement>('profile-edit-back'),
+      title: byId('profile-edit-title'),
+      subtitle: byId('profile-edit-subtitle'),
+      cancel: byId<HTMLButtonElement>('profile-edit-cancel'),
+      save: byId<HTMLButtonElement>('profile-edit-save'),
+      avatar: byId('profile-edit-avatar'),
+      name: byId<HTMLInputElement>('profile-edit-name'),
+      vibe: byId<HTMLSelectElement>('profile-edit-vibe'),
+      member: byId('profile-edit-member'),
+      dob: byId<HTMLInputElement>('profile-edit-dob'),
+      sex: byId<HTMLSelectElement>('profile-edit-sex'),
+      weight: byId<HTMLInputElement>('profile-edit-weight'),
+      height: byId<HTMLInputElement>('profile-edit-height'),
+      resting: byId<HTMLInputElement>('profile-edit-resting'),
+      maxHrOverride: byId<HTMLInputElement>('profile-edit-maxhr'),
+      ageNote: byId('profile-edit-age-note'),
+      weightNote: byId('profile-edit-weight-note'),
+      watts: byId('profile-edit-watts'),
+      baseline: byId('profile-edit-baseline'),
+      calibrationMode: byId<HTMLSelectElement>('profile-edit-calibration'),
+      manualWrap: byId('profile-edit-manual-wrap'),
+      manualWatts: byId<HTMLInputElement>('profile-edit-manual-watts'),
+      bike: byId('profile-edit-bike'),
+      strap: byId('profile-edit-strap'),
+      pairBike: byId<HTMLButtonElement>('profile-edit-pair-bike'),
+      forgetBike: byId<HTMLButtonElement>('profile-edit-forget-bike'),
+      pairStrap: byId<HTMLButtonElement>('profile-edit-pair-strap'),
+      forgetStrap: byId<HTMLButtonElement>('profile-edit-forget-strap'),
+      heartRatePreference: byId<HTMLSelectElement>('profile-edit-hr-pref'),
+      deleteProfile: byId<HTMLButtonElement>('profile-edit-delete'),
+      errors: byId('profile-edit-errors'),
+    },
+    deviceCheck: {
+      deviceCheck: byId('device-check'),
+      sheet: byId('device-check-sheet'),
+      avatar: byId('device-check-avatar'),
+      title: byId('device-check-title'),
+      subtitle: byId('device-check-subtitle'),
+      close: byId<HTMLButtonElement>('device-check-close'),
+      status: byId('device-check-status'),
+      bikeName: byId('device-check-bike-name'),
+      bikeState: byId('device-check-bike-state'),
+      bikeReconnect: byId<HTMLButtonElement>('device-check-bike-reconnect'),
+      heartRateName: byId('device-check-hr-name'),
+      heartRateState: byId('device-check-hr-state'),
+      heartRateReconnect: byId<HTMLButtonElement>('device-check-hr-reconnect'),
+      pairBike: byId<HTMLButtonElement>('device-check-pair-bike'),
+      pairHeartRate: byId<HTMLButtonElement>('device-check-pair-hr'),
+      continueButton: byId<HTMLButtonElement>('device-check-continue'),
+      noHeartRate: byId<HTMLButtonElement>('device-check-no-hr'),
+      changeProfile: byId<HTMLButtonElement>('device-check-change-profile'),
+    },
+    freeRide: {
+      overlay: byId('free-ride-finish'),
+      sheet: byId('free-ride-sheet'),
+      title: byId('free-ride-title'),
+      saved: byId('free-ride-saved'),
+      points: byId('free-ride-points'),
+      duration: byId('free-ride-duration'),
+      distance: byId('free-ride-distance'),
+      power: byId('free-ride-power'),
+      heartRate: byId('free-ride-hr'),
+      done: byId<HTMLButtonElement>('free-ride-done'),
+    },
     dialogs: {
       stopConfirm: byId('stop-confirm'),
+      stopConfirmBody: byId('stop-confirm-body'),
       stopConfirmCancel: byId<HTMLButtonElement>('stop-confirm-cancel'),
+      stopConfirmSave: byId<HTMLButtonElement>('stop-confirm-save'),
       stopConfirmAccept: byId<HTMLButtonElement>('stop-confirm-accept'),
       resetConfirm: byId('reset-confirm'),
       resetConfirmCancel: byId<HTMLButtonElement>('reset-confirm-cancel'),
       resetConfirmAccept: byId<HTMLButtonElement>('reset-confirm-accept'),
+      profileDeleteConfirm: byId('profile-delete-confirm'),
+      profileDeleteDialog: byId('profile-delete-dialog'),
+      profileDeleteBody: byId('profile-delete-body'),
+      profileDeleteCancel: byId<HTMLButtonElement>('profile-delete-cancel'),
+      profileDeleteAccept: byId<HTMLButtonElement>('profile-delete-accept'),
     },
   };
 }
