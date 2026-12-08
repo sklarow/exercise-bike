@@ -206,11 +206,16 @@ The scene is a lazy-loaded Three.js chunk; after the first visit the service wor
 
 ### Programs
 
-Choose **Programs** from the menu to run structured workouts — it never writes to the bike. Three built-ins share one data-driven card grid and modal; Start buttons are disabled while any program is active.
+Choose **Programs** from the menu to run structured workouts — it never writes to the bike. Eight built-ins share one data-driven card grid and modal; Start buttons are disabled while any program is active.
 
+- **Neon Start** is the 10-minute first ride: Warm-Up 3:00 → Push 1 1:30 → Easy Spin 1:00 → Push 2 1:30 → Steady Spin 1:00 → Cool-Down 2:00, with gentle 35–40 resistance pushes. The card headlines **10:00**, the name, and **2 intervals / 6 phases**.
+- **Cadence Bloom** is the 12-minute cadence builder: Warm-Up 2:00 → four 1:00 spins at 75–85 rpm separated by three 1:00 easy recoveries → Cool-Down 3:00. The card headlines **12:00**, the name, and **4 intervals / 9 phases**.
+- **Neon Climb** is the 15-minute beginner hill ride: Warm-Up 3:00 → two 2:00 seated climbs at 45–55 resistance with 2:00 recoveries → Cool-Down 4:00. The card headlines **15:00**, the name, and **2 intervals / 6 phases**.
 - **Cadence HIIT** is the 10-minute timed program: a 2-minute warm-up, four alternating climb/power/sprint intervals with recoveries, and a cool-down. The card headlines **10:00**, the name, and **4 intervals / 9 phases**.
 - **Neon Flow** is a 3 km arcade distance time trial: Warm-Up 750 m → First Climb 800 m → Power Push 750 m → Cool-Down 700 m. Every segment is at least 700 m, with two intervals and one displayed resistance target per segment. The card headlines **3 km**, the name, and **2 intervals / 4 segments**.
 - **Neon Flow 5K** is the beginner-friendly 5 km companion: Warm-Up 1000 m → First Climb 1500 m → Power Push 1500 m → Cool-Down 1000 m, with resistance **32 → 47 → 52 → 20** — a small step up from Neon Flow. The card headlines **5 km**, the name, and **2 intervals / 4 segments**.
+- **Neon Flow 6K** is a longer, gentler 6 km ride: Warm-Up 1000 m → First Glow 2000 m → Power Push 2000 m → Cool-Down 1000 m, with resistance **30 → 42 → 46 → 20**. The card headlines **6 km**, the name, and **2 intervals / 4 segments**.
+- **Neon Flow 8K** is the longest beginner ride: Warm-Up 1500 m → First Glow 2000 m → Power Push 2000 m → Steady Glow 1500 m → Cool-Down 1000 m, with resistance **30 → 40 → 45 → 38 → 20** — lower per segment than Neon Flow 5K. The card headlines **8 km**, the name, and **3 intervals / 5 segments**.
 
 **Show more info** opens a centered modal with the description, tappable timeline, and full plan. Timed phases show their time range, cadence, effort, resistance, and focus. Distance segments show only their distance range and resistance target — no cadence suggestions or focus copy. A live panel appears above the grid while a program is active and reflects the running program.
 

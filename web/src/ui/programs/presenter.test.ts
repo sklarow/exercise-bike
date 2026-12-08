@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  CADENCE_BLOOM,
   CADENCE_HIIT,
+  NEON_CLIMB,
   NEON_FLOW,
   NEON_FLOW_5K,
+  NEON_FLOW_6K,
+  NEON_FLOW_8K,
+  NEON_START,
 } from '../../../../src/domain/workout';
 import type { WorkoutSessionView as ProgramView } from '../../../../src/services/workout-session';
 import {
@@ -94,6 +99,21 @@ test('formats program units and summaries', () => {
     programSummary(CADENCE_HIIT).subtitle,
     '10 min · 4 intervals · 9 phases',
   );
+});
+
+test('beginner program summaries match their arcs', () => {
+  const cases = [
+    { program: NEON_START, length: '10:00', subtitle: '10 min · 2 intervals · 6 phases' },
+    { program: CADENCE_BLOOM, length: '12:00', subtitle: '12 min · 4 intervals · 9 phases' },
+    { program: NEON_CLIMB, length: '15:00', subtitle: '15 min · 2 intervals · 6 phases' },
+    { program: NEON_FLOW_6K, length: '6 km', subtitle: '6 km · 2 intervals · 4 segments' },
+    { program: NEON_FLOW_8K, length: '8 km', subtitle: '8 km · 3 intervals · 5 segments' },
+  ];
+
+  for (const { program, length, subtitle } of cases) {
+    assert.equal(programLengthLabel(program), length);
+    assert.equal(programSummary(program).subtitle, subtitle);
+  }
 });
 
 test('time program panel presents targets and pause state', () => {
